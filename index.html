@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#1d443d">
+  <meta name="format-detection" content="telephone=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Renovation">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <title>Renovation — калькулятор</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="app">
+    <header class="app-header" id="appHeader">
+      <div class="header-top">
+        <div class="brand">
+          <div class="brand-mark" id="brandMark" aria-hidden="true"></div>
+          <div class="brand-text">
+            <div class="brand-title">Renovation</div>
+            <div class="brand-sub" id="headerSub">калькулятор</div>
+          </div>
+        </div>
+        <div class="header-actions">
+          <button class="user-chip" id="btnUser" aria-label="Профиль пользователя" title="Сменить пользователя"></button>
+          <button class="icon-btn header-share" id="btnShare" aria-label="Поделиться сметой" title="Поделиться сметой"></button>
+        </div>
+      </div>
+      <div id="headerHero"></div>
+    </header>
+
+    <main id="main" class="main"></main>
+
+    <button class="fab" id="fabAdd" aria-label="Добавить изделие" title="Добавить изделие"></button>
+
+    <nav class="bottom-nav" id="bottomNav" aria-label="Разделы">
+      <button class="nav-item" data-tab="summary">
+        <span class="nav-icon" data-icon="summary"></span>
+        <span class="nav-label">Смета</span>
+      </button>
+      <button class="nav-item" data-tab="items">
+        <span class="nav-icon" data-icon="items"></span>
+        <span class="nav-label">Изделия</span>
+        <span class="nav-badge" id="itemsBadge" hidden>0</span>
+      </button>
+      <button class="nav-item" data-tab="orders">
+        <span class="nav-icon" data-icon="orders"></span>
+        <span class="nav-label">Заказы</span>
+        <span class="nav-badge" id="ordersBadge" hidden>0</span>
+      </button>
+      <button class="nav-item" data-tab="tariffs">
+        <span class="nav-icon" data-icon="tariffs"></span>
+        <span class="nav-label">Тарифы</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Экран входа -->
+  <section class="login-screen" id="loginScreen" aria-hidden="false">
+    <div class="login-card">
+      <div class="login-logo" id="loginLogo"></div>
+      <div class="login-title">Renovation</div>
+      <div class="login-sub">Калькулятор штор и изделий · офлайн</div>
+      <div class="login-version">Версия 1.1 · с заказами</div>
+      <div class="login-label">Кто работает?</div>
+      <div class="login-users" id="loginUsers"></div>
+      <div class="login-pin" id="loginPinWrap" hidden>
+        <div class="login-label" id="loginPinTitle">Введите PIN</div>
+        <input class="login-pin-input" id="loginPinInput" type="password" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="••••">
+        <div class="login-error" id="loginError"></div>
+        <div class="login-pin-actions">
+          <button class="btn ghost" id="loginCancel">Назад</button>
+          <button class="btn primary" id="loginSubmit">Войти</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Выбор категории -->
+  <div class="sheet-backdrop" id="sheetBackdrop"></div>
+  <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+    <div class="sheet-handle"></div>
+    <div class="sheet-head">
+      <div>
+        <div class="sheet-title" id="sheetTitle">Новое изделие</div>
+        <div class="sheet-sub" id="sheetSub">Выберите категорию расчёта</div>
+      </div>
+      <button class="icon-btn ghost" id="sheetClose" aria-label="Закрыть"></button>
+    </div>
+    <div class="sheet-list" id="sheetList"></div>
+  </div>
+
+  <!-- Выбор заказа: сохранение изделия из сметы в заказ -->
+  <div class="sheet-backdrop" id="pickBackdrop"></div>
+  <div class="sheet" id="pickSheet" role="dialog" aria-modal="true" aria-labelledby="pickTitle">
+    <div class="sheet-handle"></div>
+    <div class="sheet-head">
+      <div>
+        <div class="sheet-title" id="pickTitle">Сохранить в заказ</div>
+        <div class="sheet-sub" id="pickSub"></div>
+      </div>
+      <button class="icon-btn ghost" id="pickClose" aria-label="Закрыть"></button>
+    </div>
+    <div class="sheet-list" id="pickList"></div>
+  </div>
+
+  <!-- Редактор изделия -->
+  <section class="editor" id="editor" aria-hidden="true">
+    <div class="editor-bar">
+      <button class="icon-btn ghost" id="editorBack" aria-label="Назад"></button>
+      <div class="editor-bar-title">
+        <span class="editor-glyph" id="editorGlyph"></span>
+        <span id="editorTitle"></span>
+      </div>
+      <button class="icon-btn ghost danger" id="editorDelete" aria-label="Удалить изделие"></button>
+    </div>
+    <div class="editor-body" id="editorBody">
+      <div id="editorHint"></div>
+      <div class="item-quick-actions" id="editorQuickActions">
+        <button class="btn outline" id="editorWs">Заполни</button>
+        <button class="btn outline" id="editorSpec">Спецификация</button>
+      </div>
+      <div id="editorForm"></div>
+      <div id="breakdown"></div>
+      <div class="editor-bottom-space"></div>
+    </div>
+    <div class="editor-footer">
+      <div class="editor-total">
+        <span class="editor-total-label">Итого</span>
+        <span class="editor-total-value" id="editorTotal">0,00 ₽</span>
+      </div>
+      <button class="btn primary" id="editorSave">Сохранить</button>
+    </div>
+  </section>
+
+  <!-- Заказ: постоянное хранение изделий, «Заполни» и спецификаций (не зависит от сметы) -->
+  <section class="editor" id="orderView" aria-hidden="true">
+    <div class="editor-bar">
+      <button class="icon-btn ghost" id="orderBack" aria-label="Назад"></button>
+      <div class="editor-bar-title">
+        <span class="editor-glyph" id="orderGlyph" style="background:#1f4a42">З</span>
+        <span id="orderTitle">Заказ</span>
+      </div>
+      <button class="icon-btn ghost danger" id="orderDelete" aria-label="Удалить заказ"></button>
+    </div>
+    <div class="editor-body" id="orderBody"></div>
+    <div class="editor-footer order-view-footer">
+      <button class="btn primary" id="orderAddItem"></button>
+    </div>
+  </section>
+
+  <!-- «Заполни» для изделия -->
+  <section class="editor" id="wsEditor" aria-hidden="true">
+    <div class="editor-bar">
+      <button class="icon-btn ghost" id="wsBack" aria-label="Назад"></button>
+      <div class="editor-bar-title">
+        <span class="editor-glyph" id="wsGlyph"></span>
+        <span id="wsTitle"></span>
+      </div>
+    </div>
+    <div class="editor-body" id="wsBody">
+      <div id="wsHint"></div>
+      <div id="wsForm"></div>
+      <div id="wsMetrics"></div>
+      <div class="editor-bottom-space"></div>
+    </div>
+    <div class="editor-footer">
+      <div class="editor-total">
+        <span class="editor-total-label" id="wsFooterLabel">Метраж</span>
+        <span class="editor-total-value" id="wsFooterValue">—</span>
+      </div>
+      <button class="btn primary" id="wsSave">Сохранить</button>
+    </div>
+  </section>
+
+  <!-- «Спецификация» изделия -->
+  <section class="editor" id="specView" aria-hidden="true">
+    <div class="editor-bar">
+      <button class="icon-btn ghost" id="specBack" aria-label="Назад"></button>
+      <div class="editor-bar-title">
+        <span class="editor-glyph" id="specGlyph"></span>
+        <span id="specTitle">Спецификация</span>
+      </div>
+    </div>
+    <div class="editor-body" id="specBody">
+      <div id="specContent"></div>
+      <div class="editor-bottom-space"></div>
+    </div>
+    <div class="editor-footer spec-footer">
+      <button class="btn primary" id="specCopy">Скопировать</button>
+      <button class="btn outline" id="specShare">Поделиться</button>
+    </div>
+  </section>
+
+  <!-- Подтверждение -->
+  <div class="confirm-backdrop" id="confirmBackdrop">
+    <div class="confirm-card" role="alertdialog" aria-modal="true">
+      <div class="confirm-title" id="confirmTitle"></div>
+      <div class="confirm-text" id="confirmText"></div>
+      <div class="confirm-actions">
+        <button class="btn ghost" id="confirmCancel">Отмена</button>
+        <button class="btn danger" id="confirmOk">Удалить</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="engines.js"></script>
+  <script src="workshop.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
