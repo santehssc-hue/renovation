@@ -59,7 +59,8 @@ const WS_DESIGNERS = ['Андрей', 'Павел', 'Татьяна', 'Диза�
 // ---------- Поля заказа (общие для всех форм «Заполни …», хранятся в каждом изделии) ----------
 const ORDER_DEFAULTS = {
   customer: '', designer: '', status: '', date: '', address: '', installDate: '',
-  comment: '', amount: '', prepay: '', rate: '', naveska: false
+  comment: '', amount: '', prepay: '', rate: '', naveska: false,
+  phone: '', link: '', timeStart: '', timeEnd: '', product: '', leadId: ''
 };
 function defaultOrder() { return Object.assign({}, ORDER_DEFAULTS); }
 function normalizeOrder(raw) {

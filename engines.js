@@ -158,7 +158,7 @@ const DEFAULT_TARIFFS = {
     tapeMount: 10        // крепление на тесьме, у.е. за м²
   },
   uni2: {
-    springFee: 45        // пружинный механизм, руб. за изделие (в формуле не умножался на курс)
+    springFee: 45        // пружинный механизм, у.е. за изделие (в Excel K=45, итог SUM(I:L)*курс)
   }
 };
 
@@ -210,7 +210,7 @@ const TARIFF_SCHEMA = [
     title: 'Аксессуары для римских штор',
     hint: 'Лист «Данные римские с аксессуарами» и цены кронштейнов',
     fields: [
-      ['chromeChainPerM', 'Цепь хром, за 1 м', 'у.е.'],
+      ['chromeChainPerM', 'Цепь хром, за 1 м (в формуле × 2)', 'у.е.'],
       ['combinedMarkup', 'Надбавка за комбинированную ткань (0,3 = 30 %)', 'доля'],
       ['decorEnd', 'Декоративный торец, 1 шт.', 'у.е.'],
       ['weight', 'Цветной утяжелитель, 1 шт.', 'у.е.'],
@@ -233,7 +233,7 @@ const TARIFF_SCHEMA = [
     title: 'Рулонные Uni2',
     hint: 'Доплата за пружинный механизм',
     fields: [
-      ['springFee', 'Пружинный механизм, 1 шт.', 'руб.']
+      ['springFee', 'Пружинный механизм, 1 шт.', 'у.е.']
     ]
   }
 ];
@@ -260,9 +260,9 @@ const CATEGORIES = {
     glyph: 'Р',
     color: '#256B5E',
     defaults: {
-      width: 70, height: 140, sewType: 'Кулиска', fabricPrice: 30, qty: 1, rate: 3,
-      accEnabled: false, bracketSize: '10см', bracketCount: 0, combined: false,
-      chainChromeM: 0, weightCount: 0, tapeMeters: 0, tapePrice: 0, decorEndsCount: 0
+      width: '', height: '', sewType: '', fabricPrice: '', qty: '', rate: '',
+      accEnabled: false, bracketSize: '', bracketCount: '', combined: false,
+      chainChromeM: '', weightCount: '', tapeMeters: '', tapePrice: '', decorEndsCount: ''
     },
     fields: [
       sectionField('Изделие'),
@@ -274,7 +274,7 @@ const CATEGORIES = {
       numberField('rate', 'Курс', 'руб.', { min: 0.01, hint: 'Курс пересчёта валюты прайса в рубли' }),
       sectionField('Аксессуары для римской шторы', 'Необязательный блок: цветной кронштейн, комбинированная ткань, цепь хром, утяжелитель, тесьма, декор торца'),
       toggleField('accEnabled', 'Добавить аксессуары', 'Если выключено — считается только сама римская штора'),
-      selectField('bracketSize', 'Цветной кронштейн с крышкой', bracketOpts(false), { show: v => v.accEnabled, default: '10см' }),
+      selectField('bracketSize', 'Цветной кронштейн с крышкой', bracketOpts(false), { show: v => v.accEnabled, default: '' }),
       numberField('bracketCount', 'Кол-во кронштейнов', 'шт.', { min: 0, step: 1, show: v => v.accEnabled }),
       Object.assign(toggleField('combined', 'Комбинированная ткань', 'Надбавка 30 % к стоимости римской шторы. Начисляется при включённых аксессуарах'), { show: v => v.accEnabled }),
       numberField('chainChromeM', 'Цепь хром', 'м', { min: 0, show: v => v.accEnabled }),
@@ -291,10 +291,10 @@ const CATEGORIES = {
     glyph: 'Ш',
     color: '#B4552D',
     defaults: {
-      type: 'Гардина', width: 125, height: 291, k: '1.8', fold: 'Карандаш', fabricPrice: 25,
-      lining: 'Подкладка Блэкаут', naveska: true, qty: 1, rate: 3,
-      accEnabled: false, corniceType: '', corniceCm: 300, electro: '', installType: '',
-      remote: false, roundings: 0, bracketSize: '', bracketCount: 0
+      type: '', width: '', height: '', k: '', fold: '', fabricPrice: '',
+      lining: '', naveska: false, qty: '', rate: '',
+      accEnabled: false, corniceType: '', corniceCm: '', electro: '', installType: '',
+      remote: false, roundings: '', bracketSize: '', bracketCount: ''
     },
     fields: [
       sectionField('Изделие'),
@@ -326,13 +326,13 @@ const CATEGORIES = {
     subtitle: 'Ширина + категория, высота свыше 180 см',
     glyph: 'U2',
     color: '#3D5A80',
-    defaults: { width: 70, category: 3, height: '', spring: false, colorFurniture: false, qty: 1, rate: 3 },
+    defaults: { width: '', category: '', height: '', spring: false, colorFurniture: false, qty: '', rate: '' },
     fields: [
       sectionField('Изделие'),
       selectField('width', 'Ширина', optList(LOOKUP.uni2.widths.map(w => [w, w + ' см'])), { unit: 'см' }),
       selectField('category', 'Категория', optList([0, 1, 2, 3, 4, 5])),
       selectField('height', 'Высота свыше 180 см', [{ value: '', label: 'До 180 см' }, ...optList(rangeNums(190, 260, 10).map(h => [h, h + ' см']))]),
-      toggleField('spring', 'Пружинный механизм', 'Доплата 45 руб. за изделие'),
+      toggleField('spring', 'Пружинный механизм', 'Доплата 45 у.е. × курс за изделие'),
       toggleField('colorFurniture', 'Цветная фурнитура', 'Надбавка 20 % к стоимости изделия'),
       numberField('qty', 'Количество', 'шт.', { min: 1, step: 1 }),
       numberField('rate', 'Курс', 'руб.', { min: 0.01 })
@@ -344,7 +344,7 @@ const CATEGORIES = {
     subtitle: 'Рольшторы: таблица «Роль», цепь, вал',
     glyph: 'UС',
     color: '#5B5F97',
-    defaults: { width: 100, category: 3, height: '', colorFurniture: false, chainMetal: false, chainMeters: 2, valve: '', qty: 1, rate: 3 },
+    defaults: { width: '', category: '', height: '', colorFurniture: false, chainMetal: false, chainMeters: '', valve: '', qty: '', rate: '' },
     fields: [
       sectionField('Изделие'),
       selectField('width', 'Ширина', optList(LOOKUP.role.widths.map(w => [w, w + ' см']))),
@@ -364,7 +364,7 @@ const CATEGORIES = {
     subtitle: 'День–ночь: ширина и категория-высота',
     glyph: 'ДН',
     color: '#7A4EAB',
-    defaults: { width: 100, cat: '0К160', colorFurniture: false, qty: 1, rate: 3 },
+    defaults: { width: '', cat: '', colorFurniture: false, qty: '', rate: '' },
     fields: [
       sectionField('Изделие'),
       selectField('width', 'Ширина', optList(LOOKUP.dn.widths.map(w => [w, w + ' см']))),
@@ -380,7 +380,7 @@ const CATEGORIES = {
     subtitle: 'Рулонные шторы «скрин»',
     glyph: 'СК',
     color: '#2D6E8C',
-    defaults: { width: 250, height: 280, chainMetal: true, chainMeters: 2, colorFurniture: true, qty: 1, rate: 3 },
+    defaults: { width: '', height: '', chainMetal: false, chainMeters: '', colorFurniture: false, qty: '', rate: '' },
     fields: [
       sectionField('Изделие'),
       selectField('width', 'Ширина', optList(LOOKUP.screen.widths.map(w => [w, w + ' см']))),
@@ -398,7 +398,7 @@ const CATEGORIES = {
     subtitle: 'Расчёт по квадратуре и цене за м²',
     glyph: 'ПЛ',
     color: '#8C6239',
-    defaults: { width: 70, height: 129, qty: 2, rate: 3, pricePerM2: 60 },
+    defaults: { width: '', height: '', qty: '', rate: '', pricePerM2: '' },
     fields: [
       sectionField('Изделие'),
       numberField('width', 'Ширина', 'см', { min: 1 }),
@@ -414,7 +414,7 @@ const CATEGORIES = {
     subtitle: 'Ламели 25/50 мм, трос или тесьма',
     glyph: 'Ж',
     color: '#4F6D3A',
-    defaults: { width: 100, height: 100, lamella: '25мм', mount: 'Трос', qty: 1, rate: 3 },
+    defaults: { width: '', height: '', lamella: '', mount: '', qty: '', rate: '' },
     fields: [
       sectionField('Изделие'),
       numberField('width', 'Ширина', 'см', { min: 1 }),
@@ -424,14 +424,14 @@ const CATEGORIES = {
       numberField('qty', 'Количество', 'шт.', { min: 1, step: 1 }),
       numberField('rate', 'Курс', 'руб.', { min: 0.01 })
     ],
-    required: ['width', 'height', 'qty', 'rate']
+    required: ['width', 'height', 'lamella', 'qty', 'rate']
   },
   blindsAll: {
     title: 'Жалюзи ALL',
     subtitle: 'Бамбук, дерево, пластик, павлония, алюминий',
     glyph: 'ЖА',
     color: '#6B5B3E',
-    defaults: { manufacturer: 'AMIGO', material: 'Бамбук', width: 100, height: 200, lamella: '50мм', mount: 'Трос', qty: 1, rate: 3 },
+    defaults: { manufacturer: '', material: '', width: '', height: '', lamella: '', mount: '', qty: '', rate: '' },
     fields: [
       sectionField('Изделие'),
       selectField('manufacturer', 'Производитель', optList(['AMIGO', 'Neofusion'])),
@@ -443,14 +443,14 @@ const CATEGORIES = {
       numberField('qty', 'Количество', 'шт.', { min: 1, step: 1 }),
       numberField('rate', 'Курс', 'руб.', { min: 0.01 })
     ],
-    required: ['width', 'height', 'qty', 'rate']
+    required: ['manufacturer', 'material', 'width', 'height', 'lamella', 'qty', 'rate']
   },
   masks: {
     title: 'Маскитки и плиссе',
     subtitle: 'Москитные сетки, плиссе горизонт/вертикаль/двойные',
     glyph: 'МС',
     color: '#A0473C',
-    defaults: { product: 'Плиссе горизонт', color: 'Белый', width: 120, height: 210, qty: 1 },
+    defaults: { product: '', color: '', width: '', height: '', qty: '' },
     fields: [
       sectionField('Изделие'),
       selectField('product', 'Изделие', optList(['Москит внутренние', 'Москит наружные', 'Плиссе горизонт', 'Плиссе вертикаль', 'Плиссе двойные'])),
@@ -459,7 +459,7 @@ const CATEGORIES = {
       numberField('height', 'Высота', 'см', { min: 1 }),
       numberField('qty', 'Количество', 'шт.', { min: 1, step: 1 })
     ],
-    required: ['width', 'height', 'qty'],
+    required: ['product', 'width', 'height', 'qty'],
     hint: 'Цены в рублях по таблице листа «Маскитки»; высота свыше 240 см и двойное плиссе — коэффициент 1,15.'
   },
   cafe: {
@@ -467,7 +467,7 @@ const CATEGORIES = {
     subtitle: 'Короткие шторы: карниз, ткань, пошив',
     glyph: 'КФ',
     color: '#7B6247',
-    defaults: { width: 24, height: 534, fabricPrice: 34, qty: 1, rate: 3 },
+    defaults: { width: '', height: '', fabricPrice: '', qty: '', rate: '' },
     fields: [
       sectionField('Изделие'),
       numberField('width', 'Ширина', 'см', { min: 1 }),
@@ -507,6 +507,10 @@ const N = (v) => {
   return Number.isFinite(n) ? n : 0;
 };
 const has = (v) => v !== '' && v != null && Number.isFinite(parseFloat(String(v).replace(',', '.')));
+const filled = (v) => v !== '' && v != null && String(v).trim() !== '' && Number.isFinite(parseFloat(String(v).replace(',', '.')));
+const nonEmpty = (v) => v !== '' && v != null && String(v).trim() !== '';
+const pos = (v) => filled(v) && N(v) > 0;
+const zeroResult = (title) => ({ base: 0, acc: 0, total: 0, primary: { title: title || '', rows: [], total: 0 }, accessory: null });
 
 function tariffBracketPrice(t, size) {
   const map = { '6см': 'bracket6', '10см': 'bracket10', '15см': 'bracket15', '20см': 'bracket20' };
@@ -517,6 +521,7 @@ function tariffBracketPrice(t, size) {
 // ---------- Римские шторы ----------
 function calcRoman(v, t) {
   const c = t.roman;
+  if (!(pos(v.width) && pos(v.height) && filled(v.fabricPrice) && pos(v.qty) && pos(v.rate))) return zeroResult('Римская штора');
   const width = N(v.width), height = N(v.height), fabricPrice = N(v.fabricPrice);
   const qty = N(v.qty), rate = N(v.rate);
   const area = width * height / 10000;
@@ -554,7 +559,8 @@ function calcRoman(v, t) {
   if (v.accEnabled) {
     const bracket = tariffBracketPrice(t, v.bracketSize) * N(v.bracketCount) * rate;
     const combined = v.combined ? base * N(t.romanAcc.combinedMarkup) : 0;
-    const chain = N(t.romanAcc.chromeChainPerM) * N(v.chainChromeM) * rate;
+    // Excel: цепь считается с двойным метражом — (E × A2(=4) × 2) × курс.
+    const chain = N(t.romanAcc.chromeChainPerM) * 2 * N(v.chainChromeM) * rate;
     const weight = N(t.romanAcc.weight) * N(v.weightCount) * rate;
     const tape = N(v.tapeMeters) * N(v.tapePrice) * rate;
     const decor = N(t.romanAcc.decorEnd) * N(v.decorEndsCount) * rate;
@@ -564,7 +570,7 @@ function calcRoman(v, t) {
       rows: [
         { label: 'Цветной кронштейн с крышкой', value: bracket },
         { label: 'Комбинированная ткань (+' + Math.round(N(t.romanAcc.combinedMarkup) * 100) + ' %)', value: combined },
-        { label: 'Цепь хром', value: chain },
+        { label: 'Цепь хром', value: chain, note: N(v.chainChromeM) > 0 ? (N(v.chainChromeM) + ' м × ' + N(t.romanAcc.chromeChainPerM) + ' у.е. × 2 × курс') : '' },
         { label: 'Цветной утяжелитель на цепь', value: weight },
         { label: 'Декоративная тесьма', value: tape },
         { label: 'Декоративный торец', value: decor },
@@ -580,6 +586,7 @@ function calcRoman(v, t) {
 // ---------- Шторы (гардины и портьеры) ----------
 function calcCurtains(v, t, fixBugs) {
   const c = t.curtain;
+  if (!(nonEmpty(v.type) && pos(v.width) && pos(v.height) && pos(v.k) && filled(v.fabricPrice) && pos(v.qty) && pos(v.rate))) return zeroResult('Штора');
   const width = N(v.width), height = N(v.height), k = N(v.k), fabricPrice = N(v.fabricPrice);
   const qty = N(v.qty), rate = N(v.rate);
   const lining = v.lining === 'Подкладка Блэкаут';
@@ -672,14 +679,18 @@ function calcCurtains(v, t, fixBugs) {
 // ---------- Рулонные Uni2 ----------
 function calcUni2(v, t, fixBugs) {
   const c = t.uni2;
+  if (!(pos(v.width) && filled(v.category) && pos(v.qty) && pos(v.rate))) return zeroResult('Рулонная штора Uni2');
   const wi = LOOKUP.uni2.widths.indexOf(N(v.width));
   const cat = Math.round(N(v.category));
   const baseUE = (wi >= 0 && cat >= 0 && cat < 6) ? LOOKUP.uni2.values[wi][cat] : 0;
   const rate = N(v.rate), qty = N(v.qty);
   const height = N(v.height);
 
-  const heightUE = height > 180 ? baseUE * (height - 180) / 100 : 0;
-  const spring = v.spring ? c.springFee : 0;
+  // Excel: J = IFS(D="190", I×1,1−I … D="260", I×1,8−I; для прочих непустых — как 260; пусто — 0).
+  const heightInTable = height >= 190 && height <= 260 && height % 10 === 0;
+  const heightUE = height ? (heightInTable ? baseUE * (height - 180) / 100 : baseUE * 0.8) : 0;
+  // Excel: K = IF(E="Да", 45, 0), а итог M = SUM(I:L)*G*H — пружина тоже умножается на курс.
+  const springUE = v.spring ? c.springFee : 0;
   // Excel: L = (I+J)*1,2 - I. При исправлении — просто +20 % к базе с надбавкой за высоту.
   const colorUE = v.colorFurniture
     ? (fixBugs ? (baseUE + heightUE) * 0.2 : (baseUE + heightUE) * 1.2 - baseUE)
@@ -687,8 +698,8 @@ function calcUni2(v, t, fixBugs) {
 
   const parts = [
     { label: 'Ширина + категория', value: baseUE * rate },
-    { label: 'Высота свыше 180 см', value: heightUE * rate, note: height > 180 ? '+' + (height - 180) + ' %' : '' },
-    { label: 'Пружинный механизм', value: spring },
+    { label: 'Высота свыше 180 см', value: heightUE * rate, note: height > 180 ? '+' + (heightInTable ? (height - 180) : 80) + ' %' : '' },
+    { label: 'Пружинный механизм', value: springUE * rate, note: springUE ? (springUE + ' у.е. × курс') : '' },
     { label: 'Цветная фурнитура (+20 %)', value: colorUE * rate, note: (!fixBugs && v.colorFurniture && heightUE > 0) ? 'формула Excel: (база + высота) × 1,2 − база' : '' }
   ];
   const perUnit = parts.reduce((s, r) => s + r.value, 0);
@@ -711,6 +722,7 @@ function calcUni2(v, t, fixBugs) {
 
 // ---------- Uni2 Свободные (лист «Роль») ----------
 function calcRole(v, t, fixBugs) {
+  if (!(pos(v.width) && filled(v.category) && pos(v.qty) && pos(v.rate))) return zeroResult('Роль');
   const c = t.role || {};
   const wi = LOOKUP.role.widths.indexOf(N(v.width));
   const cat = Math.round(N(v.category));
@@ -776,6 +788,7 @@ function calcRole(v, t, fixBugs) {
 
 // ---------- Uni2 ДН ----------
 function calcUni2DN(v, t) {
+  if (!(pos(v.width) && nonEmpty(v.cat) && pos(v.qty) && pos(v.rate))) return zeroResult('Рулонная штора Uni2 ДН');
   const wi = LOOKUP.dn.widths.indexOf(N(v.width));
   const ci = LOOKUP.dn.labels.indexOf(String(v.cat));
   const baseUE = (wi >= 0 && ci >= 0) ? LOOKUP.dn.values[wi][ci] : 0;
@@ -805,6 +818,7 @@ function calcUni2DN(v, t) {
 
 // ---------- СКРИН ----------
 function calcScreen(v, t) {
+  if (!(pos(v.width) && pos(v.height) && pos(v.qty) && pos(v.rate))) return zeroResult('Рулонная штора СКРИН');
   const hi = LOOKUP.screen.heights.indexOf(N(v.height));
   const wi = LOOKUP.screen.widths.indexOf(N(v.width));
   const baseUE = (hi >= 0 && wi >= 0) ? LOOKUP.screen.values[hi][wi] : 0;
@@ -836,6 +850,7 @@ function calcScreen(v, t) {
 
 // ---------- Плиссе ----------
 function calcPlisse(v, t) {
+  if (!(pos(v.width) && pos(v.height) && pos(v.qty) && pos(v.rate) && pos(v.pricePerM2))) return zeroResult('Плиссе');
   const width = N(v.width), height = N(v.height), qty = N(v.qty), rate = N(v.rate), pricePerM2 = N(v.pricePerM2);
   const area = width * height / 10000;
   const priceRub = pricePerM2 * rate;
@@ -860,7 +875,9 @@ function calcPlisse(v, t) {
 
 // ---------- Жалюзи ----------
 function blindsPriceUE(lamella) {
-  return lamella === '50мм' ? 130 : lamella === '25мм' ? 150 : 130;
+  // Excel: IFS(D="50мм",130, 0,150, D="",0, 0,0, D="25мм",150, 0,130)
+  if (!nonEmpty(lamella)) return 0;
+  return lamella === '25мм' ? 150 : 130;
 }
 function blindsUnitPrice(area, priceRub, mountCost, fixBugs) {
   if (fixBugs) return Math.max(area, 1) * priceRub + mountCost;
@@ -868,6 +885,7 @@ function blindsUnitPrice(area, priceRub, mountCost, fixBugs) {
   return (area * priceRub < priceRub) ? priceRub : (area * priceRub + mountCost) + mountCost;
 }
 function calcBlinds(v, t, fixBugs) {
+  if (!(pos(v.width) && pos(v.height) && nonEmpty(v.lamella) && pos(v.qty) && pos(v.rate))) return zeroResult('Жалюзи');
   const width = N(v.width), height = N(v.height), qty = N(v.qty), rate = N(v.rate);
   const area = width * height / 10000;
   const priceUE = blindsPriceUE(v.lamella);
@@ -895,26 +913,23 @@ function calcBlinds(v, t, fixBugs) {
 
 // ---------- Жалюзи ALL ----------
 function blindsAllPriceUE(manufacturer, material, lamella) {
-  if (material === 'Дерево') return (lamella === '50мм' || lamella === '25мм') ? 150 : 150;
+  // Excel «Жалюзи ALL», столбец J (IFS по материалу и ламели):
+  //   Дерево: 50мм/25мм/прочее → 150, пусто → 0
+  //   Бамбук: Neofusion 50мм → 130, иначе → 150; прочие 50мм → 140, 25мм → 160, иначе → 140
+  //   Пластик/Павлония: 50мм → 130, иначе → 150
+  //   Алюминий: 50мм/25мм → 75, иначе → 0
+  if (!nonEmpty(manufacturer) || !nonEmpty(material) || !nonEmpty(lamella)) return 0;
+  if (material === 'Дерево') return 150;
   if (material === 'Бамбук') {
-    if (manufacturer === 'Neofusion') {
-      if (lamella === '50мм') return 130;
-      if (lamella === '25мм') return 150;
-      return 0;
-    }
-    if (lamella === '50мм') return 140;
-    if (lamella === '25мм') return 160;
-    return 140;
+    if (manufacturer === 'Neofusion') return lamella === '50мм' ? 130 : 150;
+    return lamella === '25мм' ? 160 : 140;
   }
-  if (material === 'Пластик' || material === 'Павлония') {
-    if (lamella === '50мм') return 130;
-    if (lamella === '25мм') return 150;
-    return 130;
-  }
-  if (material === 'Алюминий') return lamella === '50мм' ? 75 : lamella === '25мм' ? 75 : 0;
+  if (material === 'Пластик' || material === 'Павлония') return lamella === '50мм' ? 130 : 150;
+  if (material === 'Алюминий') return (lamella === '50мм' || lamella === '25мм') ? 75 : 0;
   return 0;
 }
 function calcBlindsAll(v, t, fixBugs) {
+  if (!(nonEmpty(v.manufacturer) && nonEmpty(v.material) && pos(v.width) && pos(v.height) && nonEmpty(v.lamella) && pos(v.qty) && pos(v.rate))) return zeroResult('Жалюзи ALL');
   const width = N(v.width), height = N(v.height), qty = N(v.qty), rate = N(v.rate);
   const area = width * height / 10000;
   const priceUE = blindsAllPriceUE(v.manufacturer, v.material, v.lamella);
@@ -943,6 +958,7 @@ function calcBlindsAll(v, t, fixBugs) {
 // ---------- Маскитки / плиссе ----------
 function masksPrice(area, product, color) {
   if (product === 'Москит внутренние' || product === 'Москит наружные') return 37.5;
+  if (!nonEmpty(product)) return 0;
   const table = {
     'Белый': [120, 180, 240, 120],
     'Коричневый': [130, 190, 260, 130],
@@ -954,6 +970,7 @@ function masksPrice(area, product, color) {
   return row[idx];
 }
 function calcMasks(v, t) {
+  if (!(nonEmpty(v.product) && pos(v.width) && pos(v.height) && pos(v.qty))) return zeroResult('Маскитка');
   const width = N(v.width), height = N(v.height), qty = N(v.qty);
   const area = width * height / 10000;
   let price = masksPrice(area, v.product, v.color);
@@ -981,6 +998,7 @@ function calcMasks(v, t) {
 
 // ---------- Кафе ----------
 function calcCafe(v, t) {
+  if (!(pos(v.width) && pos(v.height) && filled(v.fabricPrice) && pos(v.qty) && pos(v.rate))) return zeroResult('Штора кафе');
   const c = t.roman;
   const width = N(v.width), height = N(v.height), fabricPrice = N(v.fabricPrice);
   const qty = N(v.qty), rate = N(v.rate);
@@ -1310,9 +1328,9 @@ const CATEGORIES = {
     glyph: 'Р',
     color: '#256B5E',
     defaults: {
-      width: 70, height: 140, sewType: 'Кулиска', fabricPrice: 30, qty: 1, rate: 3,
-      accEnabled: false, bracketSize: '10см', bracketCount: 0, combined: false,
-      chainChromeM: 0, weightCount: 0, tapeMeters: 0, tapePrice: 0, decorEndsCount: 0
+      width: '', height: '', sewType: '', fabricPrice: '', qty: '', rate: '',
+      accEnabled: false, bracketSize: '', bracketCount: '', combined: false,
+      chainChromeM: '', weightCount: '', tapeMeters: '', tapePrice: '', decorEndsCount: ''
     },
     fields: [
       sectionField('Изделие'),
@@ -1324,7 +1342,7 @@ const CATEGORIES = {
       numberField('rate', 'Курс', 'руб.', { min: 0.01, hint: 'Курс пересчёта валюты прайса в рубли' }),
       sectionField('Аксессуары для римской шторы', 'Необязательный блок: цветной кронштейн, комбинированная ткань, цепь хром, утяжелитель, тесьма, декор торца. В смете учитывается отдельной строкой «Аксессуары для римских».'),
       toggleField('accEnabled', 'Добавить аксессуары', 'Если выключено — считается только сама римская штора'),
-      selectField('bracketSize', 'Цветной кронштейн с крышкой', bracketOpts(false), { show: v => v.accEnabled, default: '10см' }),
+      selectField('bracketSize', 'Цветной кронштейн с крышкой', bracketOpts(false), { show: v => v.accEnabled, default: '' }),
       numberField('bracketCount', 'Кол-во кронштейнов', 'шт.', { min: 0, step: 1, show: v => v.accEnabled }),
       Object.assign(toggleField('combined', 'Комбинированная ткань', 'Надбавка 30 % к стоимости римской шторы. Начисляется при включённых аксессуарах'), { show: v => v.accEnabled }),
       numberField('chainChromeM', 'Цепь хром', 'м', { min: 0, hint: 'В формуле цепь считается с двойным метражом: метры × 4 × 2 × курс', show: v => v.accEnabled }),
@@ -1341,10 +1359,10 @@ const CATEGORIES = {
     glyph: 'Ш',
     color: '#B4552D',
     defaults: {
-      type: 'Гардина', width: 125, height: 291, k: '1.8', fold: 'Карандаш', fabricPrice: 25,
-      lining: '', liningPrice: '', naveska: true, qty: 1, rate: 3,
-      accEnabled: false, corniceType: 'Д 2', corniceCm: 300, corniceCount: 1, corniceColor: false,
-      electro: '', installType: '', remote: false, roundings: '', bracketSize: '', bracketCount: 0
+      type: '', width: '', height: '', k: '', fold: '', fabricPrice: '',
+      lining: '', liningPrice: '', naveska: false, qty: '', rate: '',
+      accEnabled: false, corniceType: '', corniceCm: '', corniceCount: '', corniceColor: false,
+      electro: '', installType: '', remote: false, roundings: '', bracketSize: '', bracketCount: ''
     },
     fields: [
       sectionField('Изделие'),
@@ -1379,7 +1397,7 @@ const CATEGORIES = {
     subtitle: 'Рулонные шторы: таблица «Роль», высота свыше 180 см',
     glyph: 'РЛ',
     color: '#5B5F97',
-    defaults: { width: 100, category: 3, height: '', colorFurniture: false, valve: '', qty: 1, rate: 3 },
+    defaults: { width: '', category: '', height: '', colorFurniture: false, valve: '', qty: '', rate: '' },
     fields: [
       sectionField('Изделие'),
       selectField('width', 'Ширина', optList(LOOKUP.role.widths.map(w => [w, w + ' см']))),
@@ -1397,7 +1415,7 @@ const CATEGORIES = {
     subtitle: 'Расчёт по квадратуре и цене за м²',
     glyph: 'ПЛ',
     color: '#8C6239',
-    defaults: { width: 70, height: 129, qty: 2, rate: 3, pricePerM2: 60 },
+    defaults: { width: '', height: '', qty: '', rate: '', pricePerM2: '' },
     fields: [
       sectionField('Изделие'),
       numberField('width', 'Ширина', 'см', { min: 1 }),
@@ -1413,7 +1431,7 @@ const CATEGORIES = {
     subtitle: 'Ламели 25/50 мм, трос или тесьма',
     glyph: 'Ж',
     color: '#4F6D3A',
-    defaults: { width: 100, height: 100, lamella: '25мм', mount: 'Трос', qty: 1, rate: 3 },
+    defaults: { width: '', height: '', lamella: '', mount: '', qty: '', rate: '' },
     fields: [
       sectionField('Изделие'),
       numberField('width', 'Ширина', 'см', { min: 1 }),
@@ -1423,7 +1441,7 @@ const CATEGORIES = {
       numberField('qty', 'Количество', 'шт.', { min: 1, step: 1 }),
       numberField('rate', 'Курс', 'руб.', { min: 0.01 })
     ],
-    required: ['width', 'height', 'qty', 'rate']
+    required: ['width', 'height', 'lamella', 'qty', 'rate']
   }
 };
 
@@ -1450,6 +1468,10 @@ const N = (v) => {
   return Number.isFinite(n) ? n : 0;
 };
 const has = (v) => v !== '' && v != null && Number.isFinite(parseFloat(String(v).replace(',', '.')));
+const filled = (v) => v !== '' && v != null && String(v).trim() !== '' && Number.isFinite(parseFloat(String(v).replace(',', '.')));
+const nonEmpty = (v) => v !== '' && v != null && String(v).trim() !== '';
+const pos = (v) => filled(v) && N(v) > 0;
+const zeroResult = (title) => ({ base: 0, acc: 0, total: 0, primary: { title: title || '', rows: [], total: 0 }, accessory: null });
 
 function tariffBracketPrice(t, size) {
   const map = { '6см': 'bracket6', '10см': 'bracket10', '15см': 'bracket15', '20см': 'bracket20' };
@@ -1460,6 +1482,7 @@ function tariffBracketPrice(t, size) {
 // ---------- Римские шторы ----------
 function calcRoman(v, t) {
   const c = t.roman;
+  if (!(pos(v.width) && pos(v.height) && filled(v.fabricPrice) && pos(v.qty) && pos(v.rate))) return zeroResult('Римская штора');
   const width = N(v.width), height = N(v.height), fabricPrice = N(v.fabricPrice);
   const qty = N(v.qty), rate = N(v.rate);
   const area = width * height / 10000;
@@ -1524,6 +1547,7 @@ function calcRoman(v, t) {
 // ---------- Шторы (гардины и портьеры) ----------
 function calcCurtains(v, t, fixBugs) {
   const c = t.curtain;
+  if (!(nonEmpty(v.type) && pos(v.width) && pos(v.height) && pos(v.k) && filled(v.fabricPrice) && pos(v.qty) && pos(v.rate))) return zeroResult('Штора');
   const width = N(v.width), height = N(v.height), k = N(v.k), fabricPrice = N(v.fabricPrice);
   const qty = N(v.qty), rate = N(v.rate);
   const lining = v.lining === 'Подкладка';
@@ -1629,6 +1653,7 @@ function calcCurtains(v, t, fixBugs) {
 
 // ---------- Роль (лист «Роль», AppSheet «Tatiana») ----------
 function calcRole(v, t, fixBugs) {
+  if (!(pos(v.width) && filled(v.category) && pos(v.qty) && pos(v.rate))) return zeroResult('Роль');
   const wi = LOOKUP.role.widths.indexOf(N(v.width));
   const cat = Math.round(N(v.category));
   const baseUE = (wi >= 0 && cat >= 0 && cat < 6) ? LOOKUP.role.values[wi][cat] : 0;
@@ -1694,6 +1719,7 @@ function calcRole(v, t, fixBugs) {
 
 // ---------- Плиссе ----------
 function calcPlisse(v, t) {
+  if (!(pos(v.width) && pos(v.height) && pos(v.qty) && pos(v.rate) && pos(v.pricePerM2))) return zeroResult('Плиссе');
   const width = N(v.width), height = N(v.height), qty = N(v.qty), rate = N(v.rate), pricePerM2 = N(v.pricePerM2);
   const area = width * height / 10000;
   const priceRub = pricePerM2 * rate;
@@ -1718,7 +1744,9 @@ function calcPlisse(v, t) {
 
 // ---------- Жалюзи ----------
 function blindsPriceUE(lamella) {
-  return lamella === '50мм' ? 130 : lamella === '25мм' ? 150 : 130;
+  // Excel: IFS(D="50мм",130, 0,150, D="",0, 0,0, D="25мм",150, 0,130)
+  if (!nonEmpty(lamella)) return 0;
+  return lamella === '25мм' ? 150 : 130;
 }
 function blindsUnitPrice(area, priceRub, mountCost, fixBugs) {
   if (fixBugs) return Math.max(area, 1) * priceRub + mountCost;
@@ -1726,6 +1754,7 @@ function blindsUnitPrice(area, priceRub, mountCost, fixBugs) {
   return (area * priceRub < priceRub) ? priceRub : (area * priceRub + mountCost) + mountCost;
 }
 function calcBlinds(v, t, fixBugs) {
+  if (!(pos(v.width) && pos(v.height) && nonEmpty(v.lamella) && pos(v.qty) && pos(v.rate))) return zeroResult('Жалюзи');
   const width = N(v.width), height = N(v.height), qty = N(v.qty), rate = N(v.rate);
   const area = width * height / 10000;
   const priceUE = blindsPriceUE(v.lamella);

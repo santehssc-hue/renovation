@@ -11,7 +11,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
-  <title>Renovation — калькулятор</title>
+  <title>Renovation — расчет, заказы, экономика</title>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -27,7 +27,7 @@
         </div>
         <div class="header-actions">
           <button class="user-chip" id="btnUser" aria-label="Профиль пользователя" title="Сменить пользователя"></button>
-          <button class="icon-btn header-share" id="btnShare" aria-label="Поделиться сметой" title="Поделиться сметой"></button>
+          <button class="icon-btn header-share" id="btnShare" aria-label="Поделиться расчетом" title="Поделиться расчетом"></button>
         </div>
       </div>
       <div id="headerHero"></div>
@@ -40,11 +40,11 @@
     <nav class="bottom-nav" id="bottomNav" aria-label="Разделы">
       <button class="nav-item" data-tab="summary">
         <span class="nav-icon" data-icon="summary"></span>
-        <span class="nav-label">Смета</span>
+        <span class="nav-label">Расчет</span>
       </button>
       <button class="nav-item" data-tab="items">
         <span class="nav-icon" data-icon="items"></span>
-        <span class="nav-label">Изделия</span>
+        <span class="nav-label">Калькулятор</span>
         <span class="nav-badge" id="itemsBadge" hidden>0</span>
       </button>
       <button class="nav-item" data-tab="orders">
@@ -52,9 +52,18 @@
         <span class="nav-label">Заказы</span>
         <span class="nav-badge" id="ordersBadge" hidden>0</span>
       </button>
-      <button class="nav-item" data-tab="tariffs">
-        <span class="nav-icon" data-icon="tariffs"></span>
-        <span class="nav-label">Тарифы</span>
+      <button class="nav-item" data-tab="link">
+        <span class="nav-icon" data-icon="link"></span>
+        <span class="nav-label">Ссылка</span>
+      </button>
+      <button class="nav-item" data-tab="calendar">
+        <span class="nav-icon" data-icon="calendar"></span>
+        <span class="nav-label">Календарь</span>
+      </button>
+      <button class="nav-item" data-tab="economy" id="navEconomy" data-owner-only="1" hidden>
+        <span class="nav-icon" data-icon="economy"></span>
+        <span class="nav-label">Экономика</span>
+        <span class="nav-badge" id="economyBadge" hidden>0</span>
       </button>
     </nav>
   </div>
@@ -65,7 +74,8 @@
       <div class="login-logo" id="loginLogo"></div>
       <div class="login-title">Renovation</div>
       <div class="login-sub">Калькулятор штор и изделий · офлайн</div>
-      <div class="login-version">Версия 1.1 · с заказами</div>
+      <div class="login-version">Версия 1.4 · Экономика как в AppSheet (доходы, расходы, прибыль, сотрудники, статусы, статистика) и точный расчёт калькулятора</div>
+      <div class="login-link-note" id="loginLinkNote" hidden></div>
       <div class="login-label">Кто работает?</div>
       <div class="login-users" id="loginUsers"></div>
       <div class="login-pin" id="loginPinWrap" hidden>
@@ -94,7 +104,7 @@
     <div class="sheet-list" id="sheetList"></div>
   </div>
 
-  <!-- Выбор заказа: сохранение изделия из сметы в заказ -->
+  <!-- Выбор заказа: сохранение изделия из расчета в заказ -->
   <div class="sheet-backdrop" id="pickBackdrop"></div>
   <div class="sheet" id="pickSheet" role="dialog" aria-modal="true" aria-labelledby="pickTitle">
     <div class="sheet-handle"></div>
@@ -137,7 +147,7 @@
     </div>
   </section>
 
-  <!-- Заказ: постоянное хранение изделий, «Заполни» и спецификаций (не зависит от сметы) -->
+  <!-- Заказ: постоянное хранение изделий, «Заполни» и спецификаций (не зависит от расчета) -->
   <section class="editor" id="orderView" aria-hidden="true">
     <div class="editor-bar">
       <button class="icon-btn ghost" id="orderBack" aria-label="Назад"></button>
@@ -145,6 +155,7 @@
         <span class="editor-glyph" id="orderGlyph" style="background:#1f4a42">З</span>
         <span id="orderTitle">Заказ</span>
       </div>
+      <button class="icon-btn ghost" id="orderShare" aria-label="Поделиться ссылкой на заказ" title="Поделиться ссылкой на заказ"></button>
       <button class="icon-btn ghost danger" id="orderDelete" aria-label="Удалить заказ"></button>
     </div>
     <div class="editor-body" id="orderBody"></div>
@@ -194,6 +205,18 @@
       <button class="btn primary" id="specCopy">Скопировать</button>
       <button class="btn outline" id="specShare">Поделиться</button>
     </div>
+  </section>
+
+  <!-- Тарифы: открываются из раздела «Расчет» (чтобы внизу осталось 6 вкладок) -->
+  <section class="editor" id="tariffsView" aria-hidden="true">
+    <div class="editor-bar">
+      <button class="icon-btn ghost" id="tariffsBack" aria-label="Назад"></button>
+      <div class="editor-bar-title">
+        <span class="editor-glyph" style="background:#1f4a42">%</span>
+        <span id="tariffsTitle">Тарифы</span>
+      </div>
+    </div>
+    <div class="editor-body" id="tariffsBody"></div>
   </section>
 
   <!-- Подтверждение -->
