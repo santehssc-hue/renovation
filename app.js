@@ -56,7 +56,7 @@
 
   // ---------- Пользователи и база устройства ----------
   // Доступ к калькулятору: Андрей (Android), Павел (iPhone), Татьяна (iPhone).
-  // Ольга и Яна в данных обозначаются как «Дизайнер 1» и «Дизайнер 2» (см. WS_DESIGNERS).
+  // Дизайнеры в данных: Андрей, Павел, Татьяна, «Дизайнер 1» и «Дизайнер 2» (см. WS_DESIGNERS).
   // Роли: owner — полный доступ, master — профиль расчёта Татьяны.
   // Раздел «Экономика» — отдельная программа (только Андрей и Павел), здесь его нет.
   const USERS = [
@@ -299,8 +299,10 @@
 
   // ---------- Экономика: данные (расходы, ручные доходы, % сотрудников) ----------
   // Ставки сотрудников по умолчанию — как в книге «ЗП» (Оплата % = 10, Топливо % = 5).
-  const ECON_STAFF_KEYS = ['andrei', 'olga', 'pavel', 'tatiana', 'yana'];
-  const ECON_STAFF_LABELS = { andrei: 'Андрей', olga: 'Ольга (Дизайнер 1)', pavel: 'Павел (Дизайнер 2)', tatiana: 'Татьяна', yana: 'Яна' };
+  const ECON_STAFF_KEYS = ['andrei', 'designer1', 'pavel', 'tatiana', 'designer2'];
+  const ECON_STAFF_LABELS = { andrei: 'Андрей', designer1: 'Дизайнер 1', pavel: 'Павел', tatiana: 'Татьяна', designer2: 'Дизайнер 2' };
+  // Старые ключи ставок в сохранённых данных/синхронизации: читаем их как «Дизайнер 1» / «Дизайнер 2».
+  const ECON_STAFF_LEGACY_KEYS = { designer1: 'olga', designer2: 'yana' };
   // Категории и наименования расходов — как в листах «Расходы» / «Расходы детализация» книги «Экономика Renovation.xlsx».
   const ECON_EXP_CATS = {
     'Безналичные': ['ЗП директор', 'ЗП дизайнер', 'Бухгалтер', '1С', 'Шоурум', 'ЖКХ', 'Хоз. нужды'],
@@ -380,7 +382,8 @@
     if (!raw || typeof raw !== 'object') return base;
     if (raw.rates && typeof raw.rates === 'object') {
       ECON_STAFF_KEYS.forEach(k => {
-        const r = raw.rates[k];
+        const legacyKey = ECON_STAFF_LEGACY_KEYS[k];
+        const r = raw.rates[k] != null ? raw.rates[k] : (legacyKey ? raw.rates[legacyKey] : null);
         if (r && typeof r === 'object') {
           if (r.pay != null && Number.isFinite(Number(r.pay))) base.rates[k].pay = Math.max(0, Number(r.pay));
           if (r.fuel != null && Number.isFinite(Number(r.fuel))) base.rates[k].fuel = Math.max(0, Number(r.fuel));
@@ -1033,13 +1036,13 @@
   let calCursor = null; // { y, m } — месяц календаря (m: 1..12)
   let calSelected = null; // выбранный день 'YYYY-MM-DD'
   let economyFilter = 'ready';
-  let econTab = 'dashboard'; // 'dashboard' | '1'..'12' — вкладка «Экономики» (2027)
+  let econTab = 'dashboard'; // 'dashboard' | 'YYYY-MM' — вкладка «Экономики» (июнь 2026 — декабрь 2027)
   let econSection = 'dashboard'; // раздел: dashboard | incomes | expenses | profit | staff | statuses | stats | employees
   let econEmpMonth = 'all'; // месяц в разделе «Экономика сотрудники»: 'all' | 'YYYY-MM'
   let econEditExpenseId = null; // редактируемая запись расхода (ручной ввод)
   let econEditIncomeId = null; // редактируемая запись ручного дохода
   let econExpFormCat = ''; // выбранная категория в форме расхода (для списка наименований)
-  let econChartPeriod = 'all'; // период графиков на дашборде: 'all' (весь 2027 год) | 'YYYY-MM'
+  let econChartPeriod = 'all'; // период графиков на дашборде: 'all' (июнь 2026 — декабрь 2027) | 'YYYY-MM'
   let syncBusy = false;
   let syncStatus = '';
   let syncTimer = null;
@@ -1989,22 +1992,37 @@
     '</div>';
   }
 
-  // ---------- «Экономика» 2027: дашборд и месяцы (только Андрей и Павел) ----------
-  const ECON_YEAR = 2027;
+  // ---------- «Экономика»: июнь 2026 — декабрь 2027 (только Андрей и Павел) ----------
+  const ECON_PERIOD_START = '2026-06';
+  const ECON_PERIOD_END = '2027-12';
+  const ECON_PERIOD_TITLE = 'Июнь 2026 – декабрь 2027';
+  const ECON_PERIOD_SHORT = '2026–2027';
+  const ECON_PERIOD_TOTAL_LABEL = 'Итого · июнь 2026 – декабрь 2027';
   const ECON_MONTHS = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
+  function econInPeriod(ym) { return ym >= ECON_PERIOD_START && ym <= ECON_PERIOD_END; }
+  function econPeriodMonths() {
+    const out = [];
+    for (let y = 2026; y <= 2027; y++) {
+      for (let m = 1; m <= 12; m++) {
+        const ym = y + '-' + pad2(m);
+        if (econInPeriod(ym)) out.push({ key: ym, ym: ym, y: y, m: m, label: ECON_MONTHS[m - 1] + ' ' + y });
+      }
+    }
+    return out;
+  }
   const ECON_DESIGNER_ROWS = [
     { key: 'andrei', label: 'Андрей' },
-    { key: 'olga', label: 'Ольга' },
+    { key: 'designer1', label: 'Дизайнер 1' },
     { key: 'pavel', label: 'Павел' },
     { key: 'tatiana', label: 'Татьяна' },
-    { key: 'yana', label: 'Яна' }
+    { key: 'designer2', label: 'Дизайнер 2' }
   ];
   function econDesignerKey(order) {
     const d = String((order && order.order && order.order.designer) || '').trim().toLowerCase().replace(/ё/g, 'е');
     if (d === 'павел' || d === 'pavel') return 'pavel';
     if (d === 'татьяна' || d === 'tatiana') return 'tatiana';
-    if (d === 'ольга' || d === 'olga' || d === 'дизайнер 1' || d === 'дизайнер1') return 'olga';
-    if (d === 'яна' || d === 'yana' || d === 'дизайнер 2' || d === 'дизайнер2') return 'yana';
+    if (d === 'ольга' || d === 'olga' || d === 'дизайнер 1' || d === 'дизайнер1') return 'designer1';
+    if (d === 'яна' || d === 'yana' || d === 'дизайнер 2' || d === 'дизайнер2') return 'designer2';
     if (!d) return order && order.profile === 'tatiana' ? 'tatiana' : 'andrei';
     return 'andrei';
   }
@@ -2027,14 +2045,13 @@
   }
   function econBuildModel() {
     const months = {};
-    for (let m = 1; m <= 12; m++) {
-      const key = ECON_YEAR + '-' + pad2(m);
+    econPeriodMonths().forEach(pm => {
       const rows = {};
       ECON_DESIGNER_ROWS.forEach(r => { rows[r.key] = econEmptyBucket(); });
-      months[key] = { key: key, month: m, label: ECON_MONTHS[m - 1] + ' ' + ECON_YEAR, rows: rows, items: [] };
-    }
-    const yearRows = {};
-    ECON_DESIGNER_ROWS.forEach(r => { yearRows[r.key] = econEmptyBucket(); });
+      months[pm.key] = { key: pm.key, ym: pm.key, month: pm.m, year: pm.y, label: pm.label, rows: rows, items: [] };
+    });
+    const periodRows = {};
+    ECON_DESIGNER_ROWS.forEach(r => { periodRows[r.key] = econEmptyBucket(); });
     const allItems = [];
     liveOrders().forEach(o => {
       (o.items || []).forEach(it => {
@@ -2051,10 +2068,10 @@
           profitability: amount !== 0 ? (amount - cost) / amount : null
         };
         allItems.push(rec);
-        if (mon.y === ECON_YEAR && months[ym]) {
+        if (months[ym]) {
           econAddBucket(months[ym].rows[dk], amount, cost);
           months[ym].items.push(rec);
-          econAddBucket(yearRows[dk], amount, cost);
+          econAddBucket(periodRows[dk], amount, cost);
         }
       });
     });
@@ -2069,15 +2086,14 @@
       return { rows: rows, total: total };
     }
     const monthList = [];
-    for (let m = 1; m <= 12; m++) {
-      const key = ECON_YEAR + '-' + pad2(m);
-      const mo = months[key];
+    econPeriodMonths().forEach(pm => {
+      const mo = months[pm.key];
       const fin = finish(mo.rows);
-      months[key] = { key: key, month: m, label: mo.label, rows: fin.rows, total: fin.total, items: mo.items };
-      monthList.push(months[key]);
-    }
-    const yf = finish(yearRows);
-    return { months: months, monthList: monthList, year: yf, items: allItems };
+      months[pm.key] = { key: pm.key, ym: pm.key, month: pm.m, year: pm.y, label: pm.label, rows: fin.rows, total: fin.total, items: mo.items };
+      monthList.push(months[pm.key]);
+    });
+    const pf = finish(periodRows);
+    return { months: months, monthList: monthList, year: pf, period: pf, items: allItems };
   }
   function fmtPct(v) {
     if (v == null || !Number.isFinite(v)) return '—';
@@ -2103,9 +2119,9 @@
       '<th>Месяц</th><th>Сумма заключенных договоров</th><th>Сумма себестоимости</th><th>Сумма доходности</th><th>Рентабельность</th>' +
       '</tr></thead><tbody>';
     model.monthList.forEach(mo => {
-      html += '<tr><td>' + esc(ECON_MONTHS[mo.month - 1]) + '</td>' + econRowCells(mo.total) + '</tr>';
+      html += '<tr data-month="' + esc(mo.key) + '"><td>' + esc(mo.label) + '</td>' + econRowCells(mo.total) + '</tr>';
     });
-    html += '<tr class="total"><td>Итого ' + ECON_YEAR + '</td>' + econRowCells(model.year.total) + '</tr>';
+    html += '<tr class="total"><td>' + esc(ECON_PERIOD_TOTAL_LABEL) + '</td>' + econRowCells(model.year.total) + '</tr>';
     html += '</tbody></table></div>';
     return html;
   }
@@ -2222,8 +2238,8 @@
     return true;
   }
   function econTabsHtml(current) {
-    const tabs = [['dashboard', 'Дашборд']].concat(ECON_MONTHS.map((m, i) => [String(i + 1), m + ' ' + ECON_YEAR]));
-    return '<div class="econ-tabs" role="tablist" aria-label="Экономика ' + ECON_YEAR + '">' +
+    const tabs = [['dashboard', 'Дашборд']].concat(econPeriodMonths().map(pm => [pm.key, pm.label]));
+    return '<div class="econ-tabs" role="tablist" aria-label="Экономика · ' + esc(ECON_PERIOD_TITLE) + '">' +
       tabs.map(t =>
         '<button type="button" role="tab" class="econ-tab' + (current === t[0] ? ' active' : '') + '" aria-selected="' +
         (current === t[0] ? 'true' : 'false') + '" data-econ-tab="' + t[0] + '">' + esc(t[1]) + '</button>'
@@ -2234,13 +2250,13 @@
     let html = econKpisHtml(model.year.total);
     if (report) html += econChartsBlockHtml('econDashCharts', report, econChartPeriod, { periodPicker: true, prefix: 'econDash' });
     html += '<div class="section-card econ-sheet" id="econDashSummary">' +
-      '<div class="card-head"><div><div class="card-title">Экономика ' + ECON_YEAR + ' · по дизайнерам</div>' +
+      '<div class="card-head"><div><div class="card-title">Экономика · ' + esc(ECON_PERIOD_TITLE) + ' · по дизайнерам</div>' +
       '<div class="card-sub">Как лист «Экономика»: сумма заключенных договоров, себестоимость, доходность и рентабельность. Итого — суммы по строкам, рентабельность — средняя по дизайнерам.</div></div></div>' +
       econDesignerTable(model.year.rows, model.year.total) +
     '</div>';
     html += '<div class="section-card econ-sheet" id="econDashMonths">' +
-      '<div class="card-head"><div><div class="card-title">Статистика ' + ECON_YEAR + ' · по месяцам</div>' +
-      '<div class="card-sub">Как лист «Статистика New»: доходность и расход (себестоимость) по месяцам ' + ECON_YEAR + ' года.</div></div></div>' +
+      '<div class="card-head"><div><div class="card-title">Статистика · по месяцам</div>' +
+      '<div class="card-sub">Как лист «Статистика New»: доходность и расход (себестоимость) по месяцам с июня 2026 по декабрь 2027.</div></div></div>' +
       econMonthsTable(model) +
     '</div>';
     return html;
@@ -2249,7 +2265,7 @@
     const mi = mo.month - 1;
     let html = econKpisHtml(mo.total);
     if (report) {
-      const ym = ECON_YEAR + '-' + pad2(mo.month);
+      const ym = mo.key || (mo.year + '-' + pad2(mo.month));
       const rb = report.months.find(b => b.ym === ym);
       if (rb && (rb.incomeAmount !== 0 || rb.exp.total !== 0 || rb.exp.checksTotal !== 0)) html += econChartsBlockHtml('econMonthCharts', report, ym, { periodPicker: false, prefix: 'econMonth' });
     }
@@ -2292,19 +2308,14 @@
       const model = econBuildModel();
       const report = econBuildReport();
       let cur = String(econTab || 'dashboard');
-      if (cur !== 'dashboard') {
-        const num = parseInt(cur, 10);
-        const key = ECON_YEAR + '-' + pad2(num);
-        if (!(num >= 1 && num <= 12) || !model.months[key]) cur = 'dashboard';
-      }
+      if (cur !== 'dashboard' && !model.months[cur]) cur = 'dashboard';
       html += econTabsHtml(cur);
       if (cur === 'dashboard') {
         html += econDashboardHtml(model, report);
         html += econTransferHtml();
         html += econExportHtml();
       } else {
-        const key = ECON_YEAR + '-' + pad2(parseInt(cur, 10));
-        html += econMonthHtml(model.months[key], report);
+        html += econMonthHtml(model.months[cur], report);
       }
     } else {
       const report = econBuildReport();
@@ -2447,13 +2458,15 @@
     return b;
   }
   function econBuildReport() {
-    const incomeRows = econOrderIncomeRows().concat(econManualIncomeRows());
-    const expenseRows = (db.expenses || []).filter(r => !r.deleted);
+    // В «Экономику» входят данные с июня 2026 по декабрь 2027 (тот же период, что дашборд и месячные вкладки).
+    const periodOf = (iso, fallbackTs) => { const d = econDateBucket(iso, fallbackTs); return econYm(d.y, d.m); };
+    const incomeRows = econOrderIncomeRows().concat(econManualIncomeRows()).filter(r => econInPeriod(r.ym));
+    const expenseRows = (db.expenses || []).filter(r => !r.deleted).filter(r => econInPeriod(periodOf(r.date, r.updatedAt)));
     const orderRows = liveOrders().map(o => {
       const f = normalizeOrder(o.order || {});
       const mon = econOrderMonth(o);
       return { order: o, ym: econYm(mon.y, mon.m), y: mon.y, m: mon.m, status: f.status || '' };
-    });
+    }).filter(r => econInPeriod(r.ym));
     const seeds = {};
     const addMonth = (y, m) => { if (y && m >= 1 && m <= 12) { const ym = econYm(y, m); if (!seeds[ym]) seeds[ym] = { y: y, m: m }; } };
     incomeRows.forEach(r => addMonth(r.monthY, r.monthM));
@@ -2655,7 +2668,7 @@
     postoyannye: 'Безналичные', taxes: 'Налоги', nalichnye: 'Наличные', instagram: 'Instagram',
     reklama: 'Реклама', marketing: 'Маркетинг', dop: 'Доп. расходы', transport: 'Транспортные'
   };
-  const ECON_DESIGNER_COLORS = { andrei: '#3b82c4', olga: '#8f6bd6', pavel: '#e8913a', tatiana: '#9b59d0', yana: '#e8c547' };
+  const ECON_DESIGNER_COLORS = { andrei: '#3b82c4', designer1: '#8f6bd6', pavel: '#e8913a', tatiana: '#9b59d0', designer2: '#e8c547' };
   const ECON_ADS_COLORS = { 'Продвижение': '#d9534f', 'Реклама TikTok': '#3b82c4', 'Реклама instagram': '#d95fb0', 'Реклама контекст': '#e8913a' };
   function econValueShort(v) {
     const n = Number(v) || 0, a = Math.abs(n);
@@ -2785,9 +2798,9 @@
         '<span class="econ-hbar-val">' + esc(econShortRub(it.value)) + '</span></div>';
     }).join('') + '</div>';
   }
-  // Данные для графиков: 'all' — весь ECON_YEAR, 'YYYY-MM' — конкретный месяц.
+  // Данные для графиков: 'all' — весь период «Экономики» (июнь 2026 — декабрь 2027), 'YYYY-MM' — конкретный месяц.
   function econChartsData(report, period) {
-    const months = report.months.filter(b => period === 'all' ? b.y === ECON_YEAR : b.ym === period);
+    const months = report.months.filter(b => period === 'all' ? econInPeriod(b.ym) : b.ym === period);
     const prodAmt = {}, prodInc = {}, desAmt = {}, cats = {}, ads = {}, names = {}, tax = { check: 0, reklama: 0, zp: 0 };
     report.products.forEach(p => { prodAmt[p] = 0; prodInc[p] = 0; });
     ECON_DESIGNER_ROWS.forEach(r => { desAmt[r.key] = 0; });
@@ -2824,11 +2837,11 @@
   }
   function econChartsBlockHtml(id, report, period, opts) {
     opts = opts || {};
-    const chartMonths = report.months.filter(b => b.incomeAmount !== 0 || b.exp.total !== 0 || b.exp.checksTotal !== 0);
+    const chartMonths = report.months.filter(b => econInPeriod(b.ym) && (b.incomeAmount !== 0 || b.exp.total !== 0 || b.exp.checksTotal !== 0));
     if (period !== 'all' && !chartMonths.some(b => b.ym === period)) period = 'all';
     const cur = period === 'all' ? null : chartMonths.find(b => b.ym === period);
-    const scopeLabel = period === 'all' ? (ECON_YEAR + ' год') : (cur ? cur.label : '');
-    const scopeShort = period === 'all' ? (ECON_YEAR + ' год') : (cur ? cur.short : '');
+    const scopeLabel = period === 'all' ? ECON_PERIOD_TITLE : (cur ? cur.label : '');
+    const scopeShort = period === 'all' ? ECON_PERIOD_SHORT : (cur ? cur.short : '');
     const prefix = opts.prefix || 'econDash';
     const data = econChartsData(report, period);
     let cards = '';
@@ -2852,7 +2865,7 @@
       '<div class="econ-charts-sub">Как дашборд AppSheet: доход и расход, изделия, доход изделия, сотрудники, статистика расходов, категории и реклама.</div></div>';
     if (opts.periodPicker) {
       head += '<select class="econ-input econ-chart-period" data-econ-chart-period aria-label="Период графиков">' +
-        '<option value="all"' + (period === 'all' ? ' selected' : '') + '>Весь ' + ECON_YEAR + ' год</option>' +
+        '<option value="all"' + (period === 'all' ? ' selected' : '') + '>Весь период · ' + esc(ECON_PERIOD_TITLE) + '</option>' +
         chartMonths.map(b => '<option value="' + esc(b.ym) + '"' + (period === b.ym ? ' selected' : '') + '>' + esc(b.label) + '</option>').join('') +
         '</select>';
     }
@@ -3345,7 +3358,7 @@
           '<li><b>Один калькулятор — два профиля расчёта:</b> «Андрей» (Андрей и Павел) и «Татьяна» (Татьяна). У каждого профиля свои категории, формулы, справочники и тарифы; данные пользователей хранятся отдельно.</li>' +
           '<li><b>«Заполни» и «Спецификация» — у каждого изделия заказа.</b> Общих вкладок больше нет: кнопки находятся на карточке изделия в расчете (раздел «Калькулятор»), на карточке изделия в заказе и в редакторе изделия. Общие поля заказа (адрес, клиент, даты, статус, дизайнер, предоплата, курс) хранятся в заказе, сумма изделия, комментарий монтажнику и навеска — у каждого изделия заказа.</li>' +
           '<li><b>Расчет и заказы разделены.</b> Расчет — временный расчёт: очистка расчета и удаление расчётных изделий не удаляют заказы, «Заполни» и спецификации. Один заказ — один адрес; в нём может быть несколько разных изделий и до ' + MAX_ORDER_CAT + ' одинаковых (одной категории) с разными размерами и тканями. Новые изделия добавляются в уже существующий заказ.</li>' +
-          '<li><b>Дизайнеры:</b> Ольга обозначается как «Дизайнер 1», Яна — как «Дизайнер 2».</li>' +
+          '<li><b>Дизайнеры в заказах:</b> Андрей, Павел, Татьяна, «Дизайнер 1», «Дизайнер 2».</li>' +
           '<li><b>Тексты спецификаций по формулам таблиц:</b> римские шторы, шторы, плиссе, Роль (Uni2 Свободные), Uni2, Uni2 ДН, Жалюзи. Для москиток текст собирается приложением по полям формы (в книге формула листа «Спецификация москитки» ошибочно ссылается на «Заполни Плиссе»). Списки значений «Заполни» взяты из xlsx, различия профилей Андрея и Татьяны учтены.</li>' +
           '<li><b>СКРИН, Жалюзи ALL, Кафе:</b> в исходных таблицах AppSheet для этих категорий нет формы «Заполни» и текста спецификации — сохраняются только поля заказа изделия.</li>' +
           '<li><b>«Ссылка», «Календарь», «Экономика»:</b> заказ можно передать ссылкой или кодом (данные внутри, офлайн). Календарь показывает заказы по дате монтажа (или дате заказа). «Экономика» доступна только Андрею и Павлу: туда попадают изделия, по которым сохранено «Заполни», с отметкой «Передано» и выгрузкой.</li>' +
