@@ -1123,9 +1123,53 @@ input.date-input { color-scheme: light; font-weight: 600; font-size: 14.5px; }
 .econ-chart-bar { height: 100%; border-radius: 999px; min-width: 0; }
 .econ-chart-row-single .econ-chart-track { height: 11px; }
 .econ-chart-value { font-size: 11px; font-weight: 700; color: #4d5852; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+/* Дашборд: графики как в AppSheet (SVG + CSS, без внешних библиотек) */
+.econ-charts { margin: 0 0 14px; }
+.econ-charts-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 2px 2px 10px; }
+.econ-charts-title { font-size: 16px; font-weight: 800; color: var(--ink); }
+.econ-charts-sub { font-size: 12px; color: var(--muted); margin-top: 2px; line-height: 1.35; }
+.econ-chart-period { width: auto; min-width: 150px; max-width: 100%; min-height: 36px; padding: 7px 10px; font-size: 12.5px; }
+.econ-charts-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+@media (min-width: 760px) { .econ-charts-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.econ-chart-card {
+  background: var(--card); border-radius: 16px; box-shadow: var(--shadow-soft);
+  padding: 12px; min-width: 0; overflow: hidden;
+}
+.econ-chart-card-head { margin-bottom: 8px; }
+.econ-chart-card-title {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
+  font-size: 13.5px; font-weight: 800; color: var(--ink); line-height: 1.25;
+}
+.econ-chart-scope { font-size: 10.5px; font-weight: 700; color: var(--muted); white-space: nowrap; }
+.econ-chart-card-sub { font-size: 11px; color: var(--muted); margin-top: 2px; line-height: 1.3; }
+.econ-chart-empty {
+  padding: 26px 8px; text-align: center; font-size: 12px; font-weight: 700; color: var(--muted);
+  background: var(--bg-soft); border-radius: 12px;
+}
+.econ-bars-svg { display: block; width: 100%; height: auto; }
+.econ-pie-wrap { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.econ-pie-svg { flex: 0 0 142px; width: 142px; height: 142px; display: block; }
+.econ-pie-legend { flex: 1 1 150px; min-width: 0; display: flex; flex-direction: column; gap: 7px; }
+.econ-pie-row {
+  display: grid; grid-template-columns: 10px minmax(0, 1fr) auto;
+  grid-template-areas: "dot name pct" ". val val"; column-gap: 6px; row-gap: 1px; align-items: center;
+}
+.econ-pie-row i { grid-area: dot; width: 10px; height: 10px; border-radius: 3px; display: block; }
+.econ-pie-name { grid-area: name; font-size: 11.5px; font-weight: 800; color: #33413b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.econ-pie-pct { grid-area: pct; font-size: 11px; font-weight: 800; color: var(--muted); font-variant-numeric: tabular-nums; }
+.econ-pie-val { grid-area: val; font-size: 11px; font-weight: 700; color: #52605a; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.econ-hbars { display: flex; flex-direction: column; gap: 7px; }
+.econ-hbar { display: grid; grid-template-columns: minmax(0, 128px) minmax(0, 1fr) auto; gap: 7px; align-items: center; }
+.econ-hbar-label { font-size: 11px; font-weight: 700; color: #52605a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.econ-hbar-track { height: 11px; border-radius: 999px; background: var(--bg-soft); overflow: hidden; min-width: 0; }
+.econ-hbar-fill { display: block; height: 100%; border-radius: 999px; background: #d9534f; min-width: 2px; }
+.econ-hbar-val { font-size: 10.5px; font-weight: 800; color: #33413b; white-space: nowrap; font-variant-numeric: tabular-nums; }
 @media (max-width: 360px) {
   .econ-form-grid { grid-template-columns: 1fr; }
   .econ-chart-series { grid-template-columns: minmax(0, 1fr) 72px; }
+  .econ-hbar { grid-template-columns: minmax(0, 108px) minmax(0, 1fr) auto; gap: 5px; }
+  .econ-pie-svg { flex-basis: 128px; width: 128px; height: 128px; }
 }
 
 /* ---------- «Ссылка»: форма AppSheet «Ссылка Form» ---------- */

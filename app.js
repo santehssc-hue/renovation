@@ -1039,6 +1039,7 @@
   let econEditExpenseId = null; // редактируемая запись расхода (ручной ввод)
   let econEditIncomeId = null; // редактируемая запись ручного дохода
   let econExpFormCat = ''; // выбранная категория в форме расхода (для списка наименований)
+  let econChartPeriod = 'all'; // период графиков на дашборде: 'all' (весь 2027 год) | 'YYYY-MM'
   let syncBusy = false;
   let syncStatus = '';
   let syncTimer = null;
@@ -1119,6 +1120,7 @@
     econEditExpenseId = null;
     econEditIncomeId = null;
     econExpFormCat = '';
+    econChartPeriod = 'all';
     closeAllOverlays();
     showLogin();
   }
@@ -2228,8 +2230,9 @@
       ).join('') +
     '</div>';
   }
-  function econDashboardHtml(model) {
+  function econDashboardHtml(model, report) {
     let html = econKpisHtml(model.year.total);
+    if (report) html += econChartsBlockHtml('econDashCharts', report, econChartPeriod, { periodPicker: true, prefix: 'econDash' });
     html += '<div class="section-card econ-sheet" id="econDashSummary">' +
       '<div class="card-head"><div><div class="card-title">Экономика ' + ECON_YEAR + ' · по дизайнерам</div>' +
       '<div class="card-sub">Как лист «Экономика»: сумма заключенных договоров, себестоимость, доходность и рентабельность. Итого — суммы по строкам, рентабельность — средняя по дизайнерам.</div></div></div>' +
@@ -2242,9 +2245,14 @@
     '</div>';
     return html;
   }
-  function econMonthHtml(mo) {
+  function econMonthHtml(mo, report) {
     const mi = mo.month - 1;
     let html = econKpisHtml(mo.total);
+    if (report) {
+      const ym = ECON_YEAR + '-' + pad2(mo.month);
+      const rb = report.months.find(b => b.ym === ym);
+      if (rb && (rb.incomeAmount !== 0 || rb.exp.total !== 0 || rb.exp.checksTotal !== 0)) html += econChartsBlockHtml('econMonthCharts', report, ym, { periodPicker: false, prefix: 'econMonth' });
+    }
     html += '<div class="section-card econ-sheet" id="econMonthSummary">' +
       '<div class="card-head"><div><div class="card-title">Экономика · ' + esc(mo.label) + '</div>' +
       '<div class="card-sub">Лист «Экономика ' + esc(ECON_MONTHS[mi]) + '»: строки дизайнеров и «Итого».</div></div>' +
@@ -2282,6 +2290,7 @@
       econSectionsHtml(sec);
     if (sec === 'dashboard') {
       const model = econBuildModel();
+      const report = econBuildReport();
       let cur = String(econTab || 'dashboard');
       if (cur !== 'dashboard') {
         const num = parseInt(cur, 10);
@@ -2290,12 +2299,12 @@
       }
       html += econTabsHtml(cur);
       if (cur === 'dashboard') {
-        html += econDashboardHtml(model);
+        html += econDashboardHtml(model, report);
         html += econTransferHtml();
         html += econExportHtml();
       } else {
         const key = ECON_YEAR + '-' + pad2(parseInt(cur, 10));
-        html += econMonthHtml(model.months[key]);
+        html += econMonthHtml(model.months[key], report);
       }
     } else {
       const report = econBuildReport();
@@ -2401,6 +2410,7 @@
     return {
       checks: { 'Нал': 0, 'Безнал': 0, 'Карта': 0 }, checksTotal: 0,
       groups: { postoyannye: 0, taxes: 0, nalichnye: 0, instagram: 0, reklama: 0, marketing: 0, dop: 0, transport: 0 },
+      names: {},
       tax: { check: 0, reklama: 0, zp: 0, zpBaseDirector: 0, zpBaseDesigner: 0 },
       ads: ads,
       total: 0, allSum: 0, count: 0
@@ -2418,6 +2428,7 @@
     const grp = ECON_PROFIT_CATS.find(g => g.cat === canon.category);
     if (!grp) return;
     b.groups[grp.key] += amt;
+    b.names[canon.name] = (b.names[canon.name] || 0) + amt;
     if (canon.category === 'Безналичные') {
       if (canon.name === 'ЗП директор') b.tax.zpBaseDirector += amt;
       else if (canon.name === 'ЗП дизайнер') b.tax.zpBaseDesigner += amt;
@@ -2510,6 +2521,7 @@
       expTotals.checksTotal += b.exp.checksTotal;
       ECON_PROFIT_CATS.forEach(g => { expTotals.groups[g.key] += b.exp.groups[g.key]; });
       ECON_ADS.forEach(a => { expTotals.ads[a] += b.exp.ads[a] || 0; });
+      Object.keys(b.exp.names || {}).forEach(n => { expTotals.names[n] = (expTotals.names[n] || 0) + b.exp.names[n]; });
       expTotals.tax.check += b.exp.tax.check; expTotals.tax.reklama += b.exp.tax.reklama; expTotals.tax.zp += b.exp.tax.zp;
       expTotals.tax.zpBaseDirector += b.exp.tax.zpBaseDirector; expTotals.tax.zpBaseDesigner += b.exp.tax.zpBaseDesigner;
     });
@@ -2629,6 +2641,223 @@
     });
     html += '</div></div>';
     return html;
+  }
+  // ----- Графики дашборда и месячных вкладок (SVG/CSS без внешних библиотек, работают офлайн) -----
+  const ECON_CHART_COLORS = {
+    green: '#2f9e63', red: '#d9534f', blue: '#3b82c4', orange: '#e8913a', yellow: '#e8c547',
+    teal: '#16a39a', purple: '#8f6bd6', pink: '#d95fb0', gray: '#9aa5a0'
+  };
+  const ECON_CAT_COLORS = {
+    postoyannye: '#e8c547', taxes: '#d9534f', nalichnye: '#2f9e63', instagram: '#d95fb0',
+    reklama: '#3b82c4', marketing: '#8f6bd6', dop: '#16a39a', transport: '#e8913a'
+  };
+  const ECON_CAT_SHORT = {
+    postoyannye: 'Безналичные', taxes: 'Налоги', nalichnye: 'Наличные', instagram: 'Instagram',
+    reklama: 'Реклама', marketing: 'Маркетинг', dop: 'Доп. расходы', transport: 'Транспортные'
+  };
+  const ECON_DESIGNER_COLORS = { andrei: '#3b82c4', olga: '#8f6bd6', pavel: '#e8913a', tatiana: '#9b59d0', yana: '#e8c547' };
+  const ECON_ADS_COLORS = { 'Продвижение': '#d9534f', 'Реклама TikTok': '#3b82c4', 'Реклама instagram': '#d95fb0', 'Реклама контекст': '#e8913a' };
+  function econValueShort(v) {
+    const n = Number(v) || 0, a = Math.abs(n);
+    const f = x => String(Math.round(x * 10) / 10).replace('.', ',');
+    if (a >= 1000000) return f(n / 1000000) + ' млн';
+    if (a >= 1000) return f(n / 1000) + ' тыс.';
+    return fmtNum(Math.round(n * 100) / 100);
+  }
+  function econShortRub(v) { return econValueShort(v) + ' ₽'; }
+  function econNiceMax(v) {
+    if (!(v > 0)) return 0;
+    const exp = Math.pow(10, Math.floor(Math.log10(v)));
+    const f = v / exp;
+    return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * exp;
+  }
+  function econTruncLabel(s, n) {
+    const t = String(s == null ? '' : s);
+    return t.length > n ? t.slice(0, n - 1) + '…' : t;
+  }
+  function econChartEmptyHtml() { return '<div class="econ-chart-empty">Нет данных за выбранный период</div>'; }
+  function econPieBodyHtml(items, opts) {
+    opts = opts || {};
+    const list = (items || []).map(it => ({ label: it.label, value: Number(it.value) || 0, color: it.color || '#9aa5a0' })).filter(it => it.value > 0);
+    const total = list.reduce((s, it) => s + it.value, 0);
+    if (!(total > 0)) return null;
+    const cx = 100, cy = 100, r = 94, inner = opts.donut ? 56 : 0;
+    let angle = -Math.PI / 2;
+    let paths = '';
+    list.forEach(it => {
+      const frac = it.value / total;
+      const a0 = angle, a1 = angle + frac * Math.PI * 2;
+      angle = a1;
+      const pct = frac * 100;
+      let d;
+      if (frac >= 0.9999) {
+        if (inner) d = 'M ' + cx + ' ' + (cy - r) + ' A ' + r + ' ' + r + ' 0 1 1 ' + (cx - 0.01) + ' ' + (cy - r) + ' Z M ' + cx + ' ' + (cy - inner) + ' A ' + inner + ' ' + inner + ' 0 1 0 ' + (cx - 0.01) + ' ' + (cy - inner) + ' Z';
+        else d = 'M ' + cx + ' ' + (cy - r) + ' A ' + r + ' ' + r + ' 0 1 1 ' + (cx - 0.01) + ' ' + (cy - r) + ' Z';
+      } else {
+        const large = (a1 - a0) > Math.PI ? 1 : 0;
+        const x0 = cx + r * Math.cos(a0), y0 = cy + r * Math.sin(a0);
+        const x1 = cx + r * Math.cos(a1), y1 = cy + r * Math.sin(a1);
+        if (inner) {
+          const ix0 = cx + inner * Math.cos(a1), iy0 = cy + inner * Math.sin(a1);
+          const ix1 = cx + inner * Math.cos(a0), iy1 = cy + inner * Math.sin(a0);
+          d = 'M ' + x0.toFixed(2) + ' ' + y0.toFixed(2) + ' A ' + r + ' ' + r + ' 0 ' + large + ' 1 ' + x1.toFixed(2) + ' ' + y1.toFixed(2) +
+            ' L ' + ix0.toFixed(2) + ' ' + iy0.toFixed(2) + ' A ' + inner + ' ' + inner + ' 0 ' + large + ' 0 ' + ix1.toFixed(2) + ' ' + iy1.toFixed(2) + ' Z';
+        } else {
+          d = 'M ' + cx + ' ' + cy + ' L ' + x0.toFixed(2) + ' ' + y0.toFixed(2) + ' A ' + r + ' ' + r + ' 0 ' + large + ' 1 ' + x1.toFixed(2) + ' ' + y1.toFixed(2) + ' Z';
+        }
+      }
+      const title = it.label + ': ' + fmtMoney(it.value) + ' (' + String(Math.round(pct * 10) / 10).replace('.', ',') + ' %)';
+      paths += '<path class="econ-pie-slice" d="' + d + '" fill="' + it.color + '" fill-rule="evenodd" stroke="#fff" stroke-width="1.6" data-slice="' + esc(it.label) + '" data-value="' + it.value + '"><title>' + esc(title) + '</title></path>';
+      if (pct >= 7) {
+        const mid = (a0 + a1) / 2;
+        const lr = inner ? (r + inner) / 2 : r * 0.62;
+        const lx = cx + lr * Math.cos(mid), ly = cy + lr * Math.sin(mid);
+        paths += '<text x="' + lx.toFixed(1) + '" y="' + (ly + 3).toFixed(1) + '" text-anchor="middle" font-size="10.5" font-weight="800" fill="#fff">' + String(Math.round(pct * 10) / 10).replace('.', ',') + '%</text>';
+      }
+    });
+    let center = '';
+    if (opts.donut) {
+      center = '<text x="100" y="97" text-anchor="middle" font-size="13" font-weight="800" fill="#1c2421">' + esc(econValueShort(total)) + '</text>' +
+        '<text x="100" y="112" text-anchor="middle" font-size="8.5" font-weight="700" fill="#727a75">всего</text>';
+    }
+    const svg = '<svg class="econ-pie-svg" viewBox="0 0 200 200" role="img" aria-label="' + esc(opts.aria || 'Круговая диаграмма') + '">' + paths + center + '</svg>';
+    const legend = '<div class="econ-pie-legend">' + list.map(it => {
+      const pct = it.value / total * 100;
+      return '<div class="econ-pie-row" data-slice="' + esc(it.label) + '" data-value="' + it.value + '">' +
+        '<i style="background:' + it.color + '"></i><span class="econ-pie-name">' + esc(it.label) + '</span>' +
+        '<span class="econ-pie-pct">' + String(Math.round(pct * 10) / 10).replace('.', ',') + '%</span>' +
+        '<span class="econ-pie-val">' + esc(fmtMoney(it.value)) + '</span></div>';
+    }).join('') + '</div>';
+    return '<div class="econ-pie-wrap">' + svg + legend + '</div>';
+  }
+  function econVerticalBarsBodyHtml(items, opts) {
+    opts = opts || {};
+    const list = (items || []).map(it => ({ label: String(it.label == null ? '' : it.label), value: Number(it.value) || 0, color: it.color || ECON_CHART_COLORS.teal }));
+    if (!list.some(it => it.value !== 0)) return null;
+    const W = 360, H = 240, L = 44, R = 10, T = 26, B = 60;
+    const plotW = W - L - R, plotH = H - T - B;
+    const maxV = Math.max(0, ...list.map(it => it.value));
+    const minV = Math.min(0, ...list.map(it => it.value));
+    const top = econNiceMax(maxV);
+    const bottom = -econNiceMax(-minV);
+    const span = (top - bottom) || 1;
+    const y = v => T + (top - v) / span * plotH;
+    const base = y(0);
+    let grid = '';
+    for (let i = 0; i <= 4; i++) {
+      const val = bottom + (top - bottom) * i / 4;
+      const yy = y(val);
+      grid += '<line x1="' + L + '" y1="' + yy.toFixed(1) + '" x2="' + (W - R) + '" y2="' + yy.toFixed(1) + '" stroke="#e7e1d8" stroke-width="1"' + (Math.abs(val) < 1e-9 ? '' : ' stroke-dasharray="3 3"') + '></line>' +
+        '<text x="' + (L - 5) + '" y="' + (yy + 3.5).toFixed(1) + '" text-anchor="end" font-size="9.5" fill="#727a75">' + esc(econValueShort(val)) + '</text>';
+    }
+    const n = list.length;
+    const slot = plotW / n;
+    const bw = Math.max(5, Math.min(30, slot * 0.62));
+    let bars = '';
+    list.forEach((it, i) => {
+      const v = it.value;
+      const x = L + slot * i + (slot - bw) / 2;
+      const yV = y(v);
+      const topY = Math.min(base, yV);
+      const h = Math.abs(yV - base);
+      if (v !== 0) {
+        bars += '<rect class="econ-vbar" x="' + x.toFixed(1) + '" y="' + topY.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(1.5, h).toFixed(1) + '" rx="' + Math.min(4, bw / 3).toFixed(1) + '" fill="' + it.color + '" data-label="' + esc(it.label) + '" data-value="' + v + '"><title>' + esc(it.label + ': ' + fmtMoney(v)) + '</title></rect>';
+        const ly = v >= 0 ? Math.max(T - 5, topY - 4) : Math.min(T + plotH - 2, topY + h + 9);
+        bars += '<text x="' + (x + bw / 2).toFixed(1) + '" y="' + ly.toFixed(1) + '" text-anchor="middle" font-size="' + (n > 7 ? 7.6 : 8.8) + '" font-weight="700" fill="#33413b">' + esc(econValueShort(v)) + '</text>';
+      }
+      const cx = x + bw / 2;
+      const ly2 = H - B + 13;
+      bars += '<text class="econ-xlabel" data-label="' + esc(it.label) + '" x="' + cx.toFixed(1) + '" y="' + ly2.toFixed(1) + '" text-anchor="end" font-size="9.2" font-weight="700" fill="#52605a" transform="rotate(-38 ' + cx.toFixed(1) + ' ' + ly2.toFixed(1) + ')">' + esc(econTruncLabel(it.label, 18)) + '</text>';
+    });
+    return '<svg class="econ-bars-svg" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(opts.aria || 'Столбчатая диаграмма') + '">' +
+      grid + '<line x1="' + L + '" y1="' + base.toFixed(1) + '" x2="' + (W - R) + '" y2="' + base.toFixed(1) + '" stroke="#b9c4bf" stroke-width="1.2"></line>' + bars + '</svg>';
+  }
+  function econHBarsBodyHtml(items) {
+    const list = (items || []).map(it => ({ label: String(it.label == null ? '' : it.label), value: Number(it.value) || 0 })).filter(it => it.value > 0);
+    if (!list.length) return null;
+    list.sort((a, b) => b.value - a.value);
+    const max = Math.max(...list.map(it => it.value));
+    return '<div class="econ-hbars">' + list.map(it => {
+      const w = max > 0 ? Math.max(2, it.value / max * 100) : 0;
+      return '<div class="econ-hbar" data-hbar="' + esc(it.label) + '" data-value="' + it.value + '">' +
+        '<span class="econ-hbar-label" title="' + esc(it.label) + '">' + esc(it.label) + '</span>' +
+        '<span class="econ-hbar-track"><span class="econ-hbar-fill" style="width:' + w.toFixed(2) + '%"></span></span>' +
+        '<span class="econ-hbar-val">' + esc(econShortRub(it.value)) + '</span></div>';
+    }).join('') + '</div>';
+  }
+  // Данные для графиков: 'all' — весь ECON_YEAR, 'YYYY-MM' — конкретный месяц.
+  function econChartsData(report, period) {
+    const months = report.months.filter(b => period === 'all' ? b.y === ECON_YEAR : b.ym === period);
+    const prodAmt = {}, prodInc = {}, desAmt = {}, cats = {}, ads = {}, names = {}, tax = { check: 0, reklama: 0, zp: 0 };
+    report.products.forEach(p => { prodAmt[p] = 0; prodInc[p] = 0; });
+    ECON_DESIGNER_ROWS.forEach(r => { desAmt[r.key] = 0; });
+    ECON_PROFIT_CATS.forEach(g => { cats[g.key] = 0; });
+    ECON_ADS.forEach(a => { ads[a] = 0; });
+    const d = { incomeAmount: 0, incomeCost: 0, incomeProfit: 0, expenses: 0, checks: 0 };
+    months.forEach(b => {
+      d.incomeAmount += b.incomeAmount; d.incomeCost += b.incomeCost; d.incomeProfit += b.incomeProfit;
+      d.expenses += b.exp.total; d.checks += b.exp.checksTotal;
+      tax.check += b.exp.tax.check; tax.reklama += b.exp.tax.reklama; tax.zp += b.exp.tax.zp;
+      report.products.forEach(p => {
+        prodAmt[p] += (report.productAmount[p] || {})[b.ym] || 0;
+        prodInc[p] += (report.productIncome[p] || {})[b.ym] || 0;
+      });
+      ECON_DESIGNER_ROWS.forEach(r => {
+        const row = (b.designers.rows || []).find(x => x.key === r.key);
+        desAmt[r.key] += row ? row.amount : 0;
+      });
+      ECON_PROFIT_CATS.forEach(g => { cats[g.key] += (b.exp.groups && b.exp.groups[g.key]) || 0; });
+      ECON_ADS.forEach(a => { ads[a] += (b.exp.ads && b.exp.ads[a]) || 0; });
+      Object.keys(b.exp.names || {}).forEach(n => { names[n] = (names[n] || 0) + b.exp.names[n]; });
+    });
+    d.products = report.products.filter(p => ECON_PRODUCTS.indexOf(p) >= 0 || prodAmt[p] !== 0).map(p => ({ label: p, value: prodAmt[p], color: ECON_CHART_COLORS.teal }));
+    d.productIncome = report.products.filter(p => ECON_PRODUCTS.indexOf(p) >= 0 || prodInc[p] !== 0).map(p => ({ label: p, value: prodInc[p], color: prodInc[p] < 0 ? ECON_CHART_COLORS.red : ECON_CHART_COLORS.blue }));
+    d.designers = ECON_DESIGNER_ROWS.map(r => ({ label: r.label, value: desAmt[r.key], color: ECON_DESIGNER_COLORS[r.key] || ECON_CHART_COLORS.blue }));
+    const nameItems = Object.keys(names).filter(n => names[n] > 0).map(n => ({ label: n, value: names[n] }));
+    if (tax.check > 0) nameItems.push({ label: 'Налог на чек 6%', value: tax.check });
+    if (tax.reklama > 0) nameItems.push({ label: 'Налог на рекламу 20%', value: tax.reklama });
+    if (tax.zp > 0) nameItems.push({ label: 'Налог на ЗП 45%', value: tax.zp });
+    d.expNames = nameItems;
+    d.categories = ECON_PROFIT_CATS.map(g => ({ label: ECON_CAT_SHORT[g.key] || g.label, value: cats[g.key], color: ECON_CAT_COLORS[g.key] }));
+    d.ads = ECON_ADS.map(a => ({ label: a, value: ads[a], color: ECON_ADS_COLORS[a] }));
+    return d;
+  }
+  function econChartsBlockHtml(id, report, period, opts) {
+    opts = opts || {};
+    const chartMonths = report.months.filter(b => b.incomeAmount !== 0 || b.exp.total !== 0 || b.exp.checksTotal !== 0);
+    if (period !== 'all' && !chartMonths.some(b => b.ym === period)) period = 'all';
+    const cur = period === 'all' ? null : chartMonths.find(b => b.ym === period);
+    const scopeLabel = period === 'all' ? (ECON_YEAR + ' год') : (cur ? cur.label : '');
+    const scopeShort = period === 'all' ? (ECON_YEAR + ' год') : (cur ? cur.short : '');
+    const prefix = opts.prefix || 'econDash';
+    const data = econChartsData(report, period);
+    let cards = '';
+    const card = (key, kind, title, sub, body) => {
+      cards += '<div class="econ-chart-card" id="' + prefix + 'Chart' + key + '" data-chart="' + kind + '" data-scope="' + esc(period) + '">' +
+        '<div class="econ-chart-card-head"><div class="econ-chart-card-title">' + esc(title) + '<span class="econ-chart-scope">' + esc(scopeShort) + '</span></div>' +
+        '<div class="econ-chart-card-sub">' + esc(sub) + '</div></div>' +
+        (body || econChartEmptyHtml()) + '</div>';
+    };
+    card('IncomeExpense', 'income-expense', 'Доход / расход', 'Доходы и расходы за период, ₽', econPieBodyHtml([
+      { label: 'Доход', value: data.incomeAmount, color: ECON_CHART_COLORS.green },
+      { label: 'Расход', value: data.expenses, color: ECON_CHART_COLORS.red }
+    ], { aria: 'Диаграмма: доход и расход' }));
+    card('Products', 'products', 'Изделия', 'Сумма договоров по видам изделий, ₽', econVerticalBarsBodyHtml(data.products, { aria: 'Диаграмма: изделия' }));
+    card('ProductIncome', 'product-income', 'Доход изделия', 'Доходность (сумма − себестоимость) по видам изделий, ₽', econVerticalBarsBodyHtml(data.productIncome, { aria: 'Диаграмма: доход изделия' }));
+    card('Designers', 'designers', 'Сотрудники', 'Сумма договоров по дизайнерам, ₽', econVerticalBarsBodyHtml(data.designers, { aria: 'Диаграмма: сотрудники' }));
+    card('ExpenseStats', 'expense-stats', 'Статистика расходы', 'Расходы по статьям и налоги, ₽', econHBarsBodyHtml(data.expNames));
+    card('ExpenseCategories', 'expense-categories', 'Стат. расход по категориям', 'Доля 8 групп расходов', econPieBodyHtml(data.categories, { aria: 'Диаграмма: расходы по категориям' }));
+    card('Ads', 'ads', 'Реклама', 'Расходы на рекламу, ₽', econPieBodyHtml(data.ads, { donut: true, aria: 'Диаграмма: реклама' }));
+    let head = '<div class="econ-charts-head"><div><div class="econ-charts-title">Графики · ' + esc(scopeLabel) + '</div>' +
+      '<div class="econ-charts-sub">Как дашборд AppSheet: доход и расход, изделия, доход изделия, сотрудники, статистика расходов, категории и реклама.</div></div>';
+    if (opts.periodPicker) {
+      head += '<select class="econ-input econ-chart-period" data-econ-chart-period aria-label="Период графиков">' +
+        '<option value="all"' + (period === 'all' ? ' selected' : '') + '>Весь ' + ECON_YEAR + ' год</option>' +
+        chartMonths.map(b => '<option value="' + esc(b.ym) + '"' + (period === b.ym ? ' selected' : '') + '>' + esc(b.label) + '</option>').join('') +
+        '</select>';
+    }
+    head += '</div>';
+    return '<div class="econ-charts" id="' + id + '">' + head + '<div class="econ-charts-grid">' + cards + '</div></div>';
   }
   // Матрица «строка × месяцы + Итого» (как листы «Изделия», «Расходы по категориям», «Сотрудники», «Реклама»).
   function econMatrixHtml(id, firstHeader, rows, months, cellFn) {
@@ -4232,6 +4461,11 @@
         if (!db.sync) db.sync = { url: '', token: '', lastSyncAt: 0 };
         db.sync[t.dataset.syncField] = String(t.value || '').trim();
         saveDb();
+        return;
+      }
+      if (t.dataset && t.dataset.econChartPeriod !== undefined) {
+        econChartPeriod = t.value || 'all';
+        renderAll();
         return;
       }
       if (t.dataset && t.dataset.econField === 'category') {
