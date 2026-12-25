@@ -36,7 +36,7 @@
   const numFmt = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 3 });
   function fmtMoney(v) {
     const n = Number.isFinite(v) ? v : 0;
-    return rubFmt.format(Math.abs(n) < 0.005 ? 0 : n) + ' ₽';
+    return rubFmt.format(Math.abs(n) < 0.005 ? 0 : n) + ' Br';
   }
   function fmtNum(v) { return numFmt.format(Number.isFinite(v) ? v : 0); }
   function esc(s) {
@@ -368,7 +368,7 @@
       product: String(raw.product || '').trim(),
       amount: Math.max(0, Number(raw.amount) || 0),
       cost: Math.max(0, Number(raw.cost) || 0),
-      status: String(raw.status || '').trim() || 'Заключен',
+      status: normalizeOrderStatus(raw.status) || 'Договор',
       comment: String(raw.comment || ''),
       createdAt: Number(raw.createdAt) || Number(raw.updatedAt) || Date.now(),
       updatedAt: Number(raw.updatedAt) || Number(raw.createdAt) || Date.now(),
@@ -1036,7 +1036,9 @@
   let calCursor = null; // { y, m } — месяц календаря (m: 1..12)
   let calSelected = null; // выбранный день 'YYYY-MM-DD'
   let economyFilter = 'ready';
-  let econTab = 'dashboard'; // 'dashboard' | 'YYYY-MM' — вкладка «Экономики» (июнь 2026 — декабрь 2027)
+  let econTab = 'dashboard'; // 'dashboard' | 'YYYY-MM' — выбранный месяц «Экономики» (2026–2030; вне периода — пустой)
+  let econNavYear = 2026; // последний выбранный год в списке «Год» над месячными страницами
+  let econNavMonth = 6; // последний выбранный месяц (1..12) для списка «Месяц»
   let econSection = 'dashboard'; // раздел: dashboard | incomes | expenses | profit | staff | statuses | stats | employees
   let econEmpMonth = 'all'; // месяц в разделе «Экономика сотрудники»: 'all' | 'YYYY-MM'
   let econEditExpenseId = null; // редактируемая запись расхода (ручной ввод)
@@ -1117,6 +1119,8 @@
     linkResultId = null;
     linkForm = freshLinkForm();
     econTab = 'dashboard';
+    econNavYear = 2026;
+    econNavMonth = 6;
     economyFilter = 'ready';
     econSection = 'dashboard';
     econEmpMonth = 'all';
@@ -1481,18 +1485,18 @@
       const cards = items.map(it => {
         const res = calcFor(it);
         groupSum += res.total;
-        return '<div class="item-card" data-id="' + it.id + '">' +
+        return '<div class="item-card calc-item" data-id="' + it.id + '">' +
           '<div class="item-glyph" style="background:' + def.color + '">' + esc(def.glyph) + '</div>' +
           '<div class="item-info">' +
-            '<div class="item-name">' + esc(itemDisplayName(it)) + '</div>' +
+            '<div class="item-head">' +
+              '<div class="item-name">' + esc(itemDisplayName(it)) + '</div>' +
+              '<div class="item-total">' + fmtMoney(res.total) + '</div>' +
+            '</div>' +
             '<div class="item-meta">' + esc(itemMetaText(it, res)) + '</div>' +
             '<div class="item-buttons">' +
               '<button class="mini-label" data-action="ws-edit" data-id="' + it.id + '" title="Открыть «Заполни» (данные сохраняются в заказе)">' + icon('workshop') + ' Заполни</button>' +
               '<button class="mini-label" data-action="spec-view" data-id="' + it.id + '" title="Открыть спецификацию изделия (сохраняется в заказе)">' + icon('spec') + ' Спецификация</button>' +
-            '</div>' +
-          '<div class="item-right">' +
-            '<div class="item-total">' + fmtMoney(res.total) + '</div>' +
-            '<div class="item-actions">' +
+              '<span class="item-buttons-spacer"></span>' +
               '<button class="mini-btn" data-action="dup" data-id="' + it.id + '" aria-label="Дублировать" title="Дублировать">' + icon('copy') + '</button>' +
               '<button class="mini-btn danger" data-action="del" data-id="' + it.id + '" aria-label="Удалить" title="Удалить">' + icon('trash') + '</button>' +
             '</div>' +
@@ -1577,7 +1581,7 @@
     return '<button type="button" class="order-card" data-order-id="' + o.id + '">' +
       '<div class="order-card-top">' +
         '<div class="order-address">' + esc(addr || 'Адрес не указан') + '</div>' +
-        '<span class="order-status' + (f.status ? '' : ' draft') + '">' + esc(f.status || 'Без статуса') + '</span>' +
+        '<span class="order-status ' + (isOrderStatusDogovor(f.status) ? 'is-dogovor' : 'is-ne-zakl') + '">' + esc(orderStatusDisplay(f.status)) + '</span>' +
       '</div>' +
       '<div class="order-meta">' +
         (f.customer ? 'Клиент: ' + esc(f.customer) + ' · ' : '') +
@@ -1616,9 +1620,12 @@
     return '<label class="field' + (opts.full ? ' full' : '') + '"><span class="field-label">' + esc(label) + '</span>' +
       '<div class="input-wrap"><input class="order-input" type="' + (opts.type || 'text') + '"' + (opts.inputmode ? ' inputmode="' + opts.inputmode + '"' : '') + ' autocomplete="off" data-ofield="' + key + '" value="' + esc(value == null ? '' : value) + '"' + (opts.placeholder ? ' placeholder="' + esc(opts.placeholder) + '"' : '') + '></div></label>';
   }
+  function orderStatusSelectOptions(value) {
+    const cur = orderStatusDisplay(value);
+    return WS_STATUSES.map(s => '<option value="' + esc(s) + '"' + (cur === s ? ' selected' : '') + '>' + esc(s) + '</option>').join('');
+  }
   function orderFieldStatusHtml(value) {
-    const opts = ['<option value="">Не выбран</option>'].concat(WS_STATUSES.map(s => '<option value="' + esc(s) + '"' + (value === s ? ' selected' : '') + '>' + esc(s) + '</option>')).join('');
-    return '<label class="field"><span class="field-label">Статус</span><div class="select-wrap"><select class="select-input" data-ofield="status">' + opts + '</select></div></label>';
+    return '<label class="field"><span class="field-label">Статус</span><div class="select-wrap"><select class="select-input" data-ofield="status">' + orderStatusSelectOptions(value) + '</select></div></label>';
   }
   function orderFieldDesignerHtml(value) {
     const opts = ['<option value="">Не выбран</option>'].concat(WS_DESIGNERS.map(s => '<option value="' + esc(s) + '"' + (value === s ? ' selected' : '') + '>' + esc(s) + '</option>')).join('');
@@ -1821,7 +1828,7 @@
       html += '<button type="button" class="cat-row pick-row" data-pick-order="' + o.id + '">' +
         '<span class="cat-glyph" style="background:#1f4a42">З</span>' +
         '<span class="cat-info"><span class="cat-name">' + esc(String(f.address || '').trim() || 'Заказ без адреса') + '</span>' +
-        '<span class="cat-desc">' + (f.customer ? 'клиент: ' + esc(f.customer) + ' · ' : '') + 'изделий: ' + orderItemsCount(o) + (f.status ? ' · ' + esc(f.status) : '') + (lim ? ' · лимит ' + MAX_ORDER_CAT + ' для этой категории' : '') + '</span></span>' +
+        '<span class="cat-desc">' + (f.customer ? 'клиент: ' + esc(f.customer) + ' · ' : '') + 'изделий: ' + orderItemsCount(o) + ' · ' + esc(orderStatusDisplay(f.status)) + (lim ? ' · лимит ' + MAX_ORDER_CAT + ' для этой категории' : '') + '</span></span>' +
         '<span class="cat-chevron">' + icon('chevron') + '</span></button>';
     });
     $('#pickList').innerHTML = html;
@@ -1991,7 +1998,7 @@
       const list = byDay[iso] || [];
       const dots = list.slice(0, 3).map(o => {
         const f = normalizeOrder(o.order);
-        const cls = f.status === 'Заключен' ? ' ok' : (f.status === 'Не взят' ? ' off' : '');
+        const cls = isOrderStatusDogovor(f.status) ? ' ok' : ' off';
         return '<span class="cal-dot' + cls + '"></span>';
       }).join('') + (list.length > 3 ? '<span class="cal-more">+' + (list.length - 3) + '</span>' : '');
       grid += '<button type="button" class="cal-cell' + (iso === today ? ' today' : '') + (iso === sel ? ' selected' : '') + (list.length ? ' has' : '') + '" data-cal-day="' + iso + '" aria-label="' + esc(day + ' ' + CAL_MONTHS[cur.m - 1] + ', заказов: ' + list.length) + '">' +
@@ -2016,7 +2023,7 @@
         '<div class="cal-weekdays">' + CAL_WEEKDAYS.map(d => '<span>' + d + '</span>').join('') + '</div>' +
         '<div class="cal-grid" id="calGrid">' + grid + '</div>' +
         '<div class="cal-foot"><button type="button" class="mini-link" data-cal-nav="today">Сегодня</button>' +
-          '<span class="cal-legend"><span class="cal-dot ok"></span> заключен <span class="cal-dot"></span> в работе <span class="cal-dot off"></span> не взят</span></div>' +
+          '<span class="cal-legend"><span class="cal-dot ok"></span> договор <span class="cal-dot off"></span> не заключен</span></div>' +
       '</div>' +
       '<div class="cal-day-head"><div class="order-items-title">Заказы на ' + esc(formatIsoRu(sel)) + '</div>' +
         '<button type="button" class="btn small outline" data-action="new-order">' + icon('plus') + ' Новый заказ</button></div>' +
@@ -2242,7 +2249,7 @@
       html += '<div class="econ-group" data-econ-order="' + o.id + '">' +
         '<div class="econ-group-head">' +
           '<div class="econ-group-title">' + esc(String(f.address || '').trim() || 'Адрес не указан') + '</div>' +
-          '<span class="order-status' + (f.status ? '' : ' draft') + '">' + esc(f.status || 'Без статуса') + '</span>' +
+          '<span class="order-status ' + (isOrderStatusDogovor(f.status) ? 'is-dogovor' : 'is-ne-zakl') + '">' + esc(orderStatusDisplay(f.status)) + '</span>' +
         '</div>' +
         '<div class="econ-group-meta">' +
           (f.customer ? 'клиент: ' + esc(f.customer) + ' · ' : '') +
@@ -2299,13 +2306,33 @@
     if (economyFilter === 'sent') return Number(item.economy.sentAt) > 0;
     return true;
   }
+  // Навигация «Экономики» (версия 1.8): кнопка «Дашборд» + список «Год» (2026–2030) + список «Месяц».
+  // Месяц открывается сразу, без прокрутки; месяцы вне периода экономики показывают нули и заглушки.
+  const ECON_NAV_YEARS = ECON_CHART_YEARS.slice(); // 2026–2030
+  function econNavTabValid(cur) {
+    const s = String(cur || '');
+    const mm = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(s);
+    return !!mm && ECON_NAV_YEARS.indexOf(Number(mm[1])) >= 0;
+  }
+  function econEmptyMonth(y, m) {
+    const meta = econMonthMeta(y, m);
+    const rows = ECON_DESIGNER_ROWS.map(r => ({ key: r.key, label: r.label, amount: 0, cost: 0, income: 0, profitability: null }));
+    const total = { amount: 0, cost: 0, income: 0, profitability: null };
+    return { key: meta.ym, ym: meta.ym, month: m, year: y, label: meta.label, rows: rows, total: total, items: [], outOfPeriod: true };
+  }
   function econTabsHtml(current) {
-    const tabs = [['dashboard', 'Дашборд']].concat(econPeriodMonths().map(pm => [pm.key, pm.label]));
-    return '<div class="econ-tabs" role="tablist" aria-label="Экономика · ' + esc(ECON_PERIOD_TITLE) + '">' +
-      tabs.map(t =>
-        '<button type="button" role="tab" class="econ-tab' + (current === t[0] ? ' active' : '') + '" aria-selected="' +
-        (current === t[0] ? 'true' : 'false') + '" data-econ-tab="' + t[0] + '">' + esc(t[1]) + '</button>'
-      ).join('') +
+    const cur = String(current || 'dashboard');
+    const valid = cur !== 'dashboard' && econNavTabValid(cur);
+    const y = valid ? Number(cur.slice(0, 4)) : (ECON_NAV_YEARS.indexOf(econNavYear) >= 0 ? econNavYear : 2026);
+    const m = valid ? Number(cur.slice(5, 7)) : 0;
+    const isDash = !valid;
+    const yearOpts = ECON_NAV_YEARS.map(v => '<option value="' + v + '"' + (v === y ? ' selected' : '') + '>' + v + '</option>').join('');
+    const monthOpts = '<option value=""' + (m === 0 ? ' selected' : '') + '>Месяц</option>' +
+      ECON_MONTHS.map((label, i) => '<option value="' + (i + 1) + '"' + (i + 1 === m ? ' selected' : '') + '>' + esc(label) + '</option>').join('');
+    return '<div class="econ-tabs econ-nav" role="group" aria-label="Экономика · выбор месяца">' +
+      '<button type="button" class="econ-tab econ-nav-dash' + (isDash ? ' active' : '') + '" aria-pressed="' + (isDash ? 'true' : 'false') + '" data-econ-tab="dashboard">Дашборд</button>' +
+      '<label class="econ-pick"><span class="econ-pick-label">Год</span><select class="econ-input econ-pick-select" data-econ-nav="year" aria-label="Год">' + yearOpts + '</select></label>' +
+      '<label class="econ-pick"><span class="econ-pick-label">Месяц</span><select class="econ-input econ-pick-select" data-econ-nav="month" aria-label="Месяц">' + monthOpts + '</select></label>' +
     '</div>';
   }
   function econDashboardHtml(model, report) {
@@ -2325,7 +2352,10 @@
   }
   function econMonthHtml(mo, report) {
     const mi = mo.month - 1;
-    let html = econKpisHtml(mo.total);
+    const out = !!mo.outOfPeriod;
+    let html = '';
+    if (out) html += '<div class="order-empty" id="econMonthOutOfPeriod">Нет данных за выбранный период: месяц вне периода экономики (' + esc(ECON_PERIOD_TITLE) + ').</div>';
+    html += econKpisHtml(mo.total);
     if (report) {
       const ym = mo.key || (mo.year + '-' + pad2(mo.month));
       const rb = report.months.find(b => b.ym === ym);
@@ -2341,7 +2371,9 @@
       '<div class="card-head"><div><div class="card-title">Изделия за ' + esc(mo.label) + '</div>' +
       '<div class="card-sub">Позиции с сохранённым «Заполни», попавшие в этот месяц.</div></div></div>';
     if (!mo.items.length) {
-      html += '<div class="order-empty">В ' + esc(mo.label) + ' пока нет изделий для экономики. Сохраните «Заполни» у изделия с датой этого месяца — оно появится здесь.</div>';
+      html += '<div class="order-empty">' + (out
+        ? 'В ' + esc(mo.label) + ' нет данных за выбранный период: месяц вне периода экономики (' + esc(ECON_PERIOD_TITLE) + ').'
+        : 'В ' + esc(mo.label) + ' пока нет изделий для экономики. Сохраните «Заполни» у изделия с датой этого месяца — оно появится здесь.') + '</div>';
     } else {
       mo.items.slice().sort((a, b) => (b.amount - a.amount) || 0).forEach(rec => { html += econItemHtml(rec); });
     }
@@ -2370,14 +2402,15 @@
       const model = econBuildModel();
       const report = econBuildReport();
       let cur = String(econTab || 'dashboard');
-      if (cur !== 'dashboard' && !model.months[cur]) cur = 'dashboard';
+      if (cur !== 'dashboard' && !econNavTabValid(cur)) cur = 'dashboard';
       html += econTabsHtml(cur);
       if (cur === 'dashboard') {
         html += econDashboardHtml(model, report);
         html += econTransferHtml();
         html += econExportHtml();
       } else {
-        html += econMonthHtml(model.months[cur], report);
+        const y = Number(cur.slice(0, 4)), m = Number(cur.slice(5, 7));
+        html += econMonthHtml(model.months[cur] || econEmptyMonth(y, m), report);
       }
     } else {
       const report = econBuildReport();
@@ -2448,7 +2481,7 @@
           dateIso: dateIso, ym: econYm(mon.y, mon.m), monthY: mon.y, monthM: mon.m,
           product: econProductName(view), itemTitle: itemDisplayName(view),
           amount: amount, cost: cost, income: amount - cost,
-          status: f.status || 'Заключен', comment: String((it.order || {}).comment || '')
+          status: orderStatusDisplay(f.status), comment: String((it.order || {}).comment || '')
         });
       });
     });
@@ -2464,7 +2497,7 @@
         address: r.address || '', dateIso: r.date || '', ym: econYm(mon.y, mon.m), monthY: mon.y, monthM: mon.m,
         product: r.product || 'Прочее', itemTitle: r.product || 'Доход',
         amount: r.amount, cost: r.cost, income: r.amount - r.cost,
-        status: r.status || 'Заключен', comment: r.comment || ''
+        status: normalizeOrderStatus(r.status) || 'Договор', comment: r.comment || ''
       };
     });
   }
@@ -2542,7 +2575,7 @@
         ym: ym, y: meta.y, m: meta.m, label: meta.label, short: meta.short,
         incomeAmount: 0, incomeCost: 0, incomeProfit: 0, incomeRate: null, incomes: [],
         exp: econEmptyExpBucket(),
-        statuses: { zakl: 0, neVzyat: 0, dozhim: 0, all: 0 }
+        statuses: { dogovor: 0, neZakl: 0, all: 0 }
       };
     });
     const monthMap = {};
@@ -2562,9 +2595,8 @@
     orderRows.forEach(r => {
       const b = monthMap[r.ym]; if (!b) return;
       b.statuses.all++;
-      if (r.status === 'Заключен') b.statuses.zakl++;
-      else if (r.status === 'Дожим') b.statuses.dozhim++;
-      else b.statuses.neVzyat++;
+      if (r.status === 'Договор') b.statuses.dogovor++;
+      else b.statuses.neZakl++;
     });
     // Дизайнеры × месяцы и за всё время
     const emptyDes = () => { const o = {}; ECON_DESIGNER_ROWS.forEach(r => { o[r.key] = econEmptyBucket(); }); return o; };
@@ -2602,7 +2634,7 @@
       expTotals.tax.zpBaseDirector += b.exp.tax.zpBaseDirector; expTotals.tax.zpBaseDesigner += b.exp.tax.zpBaseDesigner;
     });
     expTotals.total = ECON_PROFIT_CATS.reduce((s, g) => s + expTotals.groups[g.key], 0);
-    const statusTotals = { zakl: 0, neVzyat: 0, dozhim: 0, all: 0 };
+    const statusTotals = { dogovor: 0, neZakl: 0, all: 0 };
     const incTotals = { amount: 0, cost: 0, income: 0 };
     months.forEach(b => {
       Object.keys(statusTotals).forEach(k => { statusTotals[k] += b.statuses[k]; });
@@ -2698,8 +2730,9 @@
     html += '</div></div>';
     return html;
   }
-  function econGroupedChartHtml(id, title, series, months) {
+  function econGroupedChartHtml(id, title, series, months, opts) {
     if (!months.length || !series.length) return '';
+    const fmtVal = (opts && opts.fmt) || fmtMoney;
     let maxAbs = 0;
     series.forEach(s => s.values.forEach(v => { maxAbs = Math.max(maxAbs, Math.abs(v)); }));
     let html = '<div class="econ-chart" id="' + id + '"><div class="econ-chart-title">' + esc(title) + '</div>' +
@@ -2711,7 +2744,7 @@
         const v = s.values[i] || 0;
         const w = maxAbs > 0 ? Math.min(100, Math.abs(v) / maxAbs * 100) : 0;
         html += '<div class="econ-chart-series"><div class="econ-chart-track"><div class="econ-chart-bar ' + (s.cls || 's1') + (v < 0 ? ' neg' : '') + '" style="width:' + (v === 0 ? 0 : Math.max(2, w)).toFixed(2) + '%"></div></div>' +
-          '<span class="econ-chart-value">' + fmtMoney(v) + '</span></div>';
+          '<span class="econ-chart-value">' + fmtVal(v) + '</span></div>';
       });
       html += '</div></div>';
     });
@@ -2740,7 +2773,7 @@
     if (a >= 1000) return f(n / 1000) + ' тыс.';
     return fmtNum(Math.round(n * 100) / 100);
   }
-  function econShortRub(v) { return econValueShort(v) + ' ₽'; }
+  function econShortRub(v) { return econValueShort(v) + ' Br'; }
   function econNiceMax(v) {
     if (!(v > 0)) return 0;
     const exp = Math.pow(10, Math.floor(Math.log10(v)));
@@ -2913,16 +2946,16 @@
         '<div class="econ-chart-card-sub">' + esc(sub) + '</div></div>' +
         (body || econChartEmptyHtml()) + '</div>';
     };
-    card('IncomeExpense', 'income-expense', 'Доход / расход', 'Доходы и расходы за период, ₽', econPieBodyHtml([
+    card('IncomeExpense', 'income-expense', 'Доход / расход', 'Доходы и расходы за период, Br', econPieBodyHtml([
       { label: 'Доход', value: data.incomeAmount, color: ECON_CHART_COLORS.green },
       { label: 'Расход', value: data.expenses, color: ECON_CHART_COLORS.red }
     ], { aria: 'Диаграмма: доход и расход' }));
-    card('Products', 'products', 'Изделия', 'Сумма договоров по видам изделий, ₽', econVerticalBarsBodyHtml(data.products, { aria: 'Диаграмма: изделия' }));
-    card('ProductIncome', 'product-income', 'Доход изделия', 'Доходность (сумма − себестоимость) по видам изделий, ₽', econVerticalBarsBodyHtml(data.productIncome, { aria: 'Диаграмма: доход изделия' }));
-    card('Designers', 'designers', 'Сотрудники', 'Сумма договоров по дизайнерам, ₽', econVerticalBarsBodyHtml(data.designers, { aria: 'Диаграмма: сотрудники' }));
-    card('ExpenseStats', 'expense-stats', 'Статистика расходы', 'Расходы по статьям и налоги, ₽', econHBarsBodyHtml(data.expNames));
+    card('Products', 'products', 'Изделия', 'Сумма договоров по видам изделий, Br', econVerticalBarsBodyHtml(data.products, { aria: 'Диаграмма: изделия' }));
+    card('ProductIncome', 'product-income', 'Доход изделия', 'Доходность (сумма − себестоимость) по видам изделий, Br', econVerticalBarsBodyHtml(data.productIncome, { aria: 'Диаграмма: доход изделия' }));
+    card('Designers', 'designers', 'Сотрудники', 'Сумма договоров по дизайнерам, Br', econVerticalBarsBodyHtml(data.designers, { aria: 'Диаграмма: сотрудники' }));
+    card('ExpenseStats', 'expense-stats', 'Статистика расходы', 'Расходы по статьям и налоги, Br', econHBarsBodyHtml(data.expNames));
     card('ExpenseCategories', 'expense-categories', 'Стат. расход по категориям', 'Доля 8 групп расходов', econPieBodyHtml(data.categories, { aria: 'Диаграмма: расходы по категориям' }));
-    card('Ads', 'ads', 'Реклама', 'Расходы на рекламу, ₽', econPieBodyHtml(data.ads, { donut: true, aria: 'Диаграмма: реклама' }));
+    card('Ads', 'ads', 'Реклама', 'Расходы на рекламу, Br', econPieBodyHtml(data.ads, { donut: true, aria: 'Диаграмма: реклама' }));
     let head = '<div class="econ-charts-head"><div><div class="econ-charts-title">Графики · ' + esc(scopeLabel) + '</div>' +
       '<div class="econ-charts-sub">Как дашборд AppSheet: доход и расход, изделия, доход изделия, сотрудники, статистика расходов, категории и реклама.</div></div>';
     if (opts.periodPicker) {
@@ -2961,7 +2994,7 @@
   // ----- Раздел «Доходы» -----
   function econIncomeFormHtml() {
     const editing = econEditIncomeId ? (db.incomes || []).find(r => r.id === econEditIncomeId) : null;
-    const v = editing || { date: todayIso(), designer: 'Андрей', address: '', product: 'Штора', amount: '', cost: '', status: 'Заключен', comment: '' };
+    const v = editing || { date: todayIso(), designer: 'Андрей', address: '', product: 'Штора', amount: '', cost: '', status: 'Договор', comment: '' };
     const designers = ECON_DESIGNER_ROWS.map(r => r.label);
     const products = ECON_PRODUCTS.slice();
     if (v.product && products.indexOf(v.product) < 0) products.push(v.product);
@@ -2972,10 +3005,10 @@
         '<label class="econ-field"><span class="econ-field-label">Дата</span><input class="econ-input" type="date" data-econ-field="date" value="' + esc(v.date || '') + '"></label>' +
         '<label class="econ-field"><span class="econ-field-label">Дизайнер</span><select class="econ-input" data-econ-field="designer">' + econOptions(designers, v.designer || 'Андрей') + '</select></label>' +
         '<label class="econ-field"><span class="econ-field-label">Изделие</span><select class="econ-input" data-econ-field="product">' + econOptions(products, v.product || 'Штора') + '</select></label>' +
-        '<label class="econ-field"><span class="econ-field-label">Статус</span><select class="econ-input" data-econ-field="status">' + econOptions(['Заключен', 'Дожим', 'Не взят'], v.status || 'Заключен') + '</select></label>' +
+        '<label class="econ-field"><span class="econ-field-label">Статус</span><select class="econ-input" data-econ-field="status">' + econOptions(WS_STATUSES, normalizeOrderStatus(v.status) || 'Договор') + '</select></label>' +
         '<label class="econ-field econ-field-wide"><span class="econ-field-label">Адрес</span><input class="econ-input" type="text" data-econ-field="address" value="' + esc(v.address || '') + '" placeholder="Адрес объекта"></label>' +
-        '<label class="econ-field"><span class="econ-field-label">Сумма договора, ₽</span><input class="econ-input" type="number" inputmode="decimal" step="0.01" min="0" data-econ-field="amount" value="' + esc(v.amount === '' || v.amount == null ? '' : String(v.amount)) + '" placeholder="0"></label>' +
-        '<label class="econ-field"><span class="econ-field-label">Себестоимость, ₽</span><input class="econ-input" type="number" inputmode="decimal" step="0.01" min="0" data-econ-field="cost" value="' + esc(v.cost === '' || v.cost == null ? '' : String(v.cost)) + '" placeholder="0"></label>' +
+        '<label class="econ-field"><span class="econ-field-label">Сумма договора, Br</span><input class="econ-input" type="number" inputmode="decimal" step="0.01" min="0" data-econ-field="amount" value="' + esc(v.amount === '' || v.amount == null ? '' : String(v.amount)) + '" placeholder="0"></label>' +
+        '<label class="econ-field"><span class="econ-field-label">Себестоимость, Br</span><input class="econ-input" type="number" inputmode="decimal" step="0.01" min="0" data-econ-field="cost" value="' + esc(v.cost === '' || v.cost == null ? '' : String(v.cost)) + '" placeholder="0"></label>' +
         '<label class="econ-field econ-field-wide"><span class="econ-field-label">Комментарий</span><input class="econ-input" type="text" data-econ-field="comment" value="' + esc(v.comment || '') + '"></label>' +
       '</div>' +
       '<div class="econ-form-actions">' +
@@ -3046,7 +3079,7 @@
         '<label class="econ-field"><span class="econ-field-label">Чеки</span><select class="econ-input" data-econ-field="check"><option value="">—' + '</option>' + econOptions(ECON_CHECK_TYPES, v.check || '') + '</select></label>' +
         '<label class="econ-field"><span class="econ-field-label">Категория расхода</span><select class="econ-input" data-econ-field="category">' + econOptions(ECON_EXP_CAT_ORDER, cat) + '</select></label>' +
         '<label class="econ-field"><span class="econ-field-label">Наименование расхода</span><select class="econ-input" data-econ-field="name">' + econExpenseNameOptions(cat, v.name) + '</select></label>' +
-        '<label class="econ-field"><span class="econ-field-label">Сумма, ₽</span><input class="econ-input" type="number" inputmode="decimal" step="0.01" min="0" data-econ-field="amount" value="' + esc(v.amount === '' || v.amount == null ? '' : String(v.amount)) + '" placeholder="0"></label>' +
+        '<label class="econ-field"><span class="econ-field-label">Сумма, Br</span><input class="econ-input" type="number" inputmode="decimal" step="0.01" min="0" data-econ-field="amount" value="' + esc(v.amount === '' || v.amount == null ? '' : String(v.amount)) + '" placeholder="0"></label>' +
         '<label class="econ-field"><span class="econ-field-label">Комментарий</span><input class="econ-input" type="text" data-econ-field="comment" value="' + esc(v.comment || '') + '"></label>' +
       '</div>' +
       '<div class="econ-form-actions">' +
@@ -3197,25 +3230,29 @@
   }
 
   // ----- Раздел «Статусы» -----
+  // Таблица статусов по месяцам: «Договор» (синий) и «Не заключен» (белый/серый). Используется в «Статусах» и «Статистике».
+  function econStatusesTableHtml(months, totals, tableId) {
+    let html = '<div class="econ-table-wrap"><table class="econ-table econ-table-statuses" id="' + tableId + '"><thead><tr>' +
+      '<th>Месяц</th><th>Договор</th><th>Не заключен</th><th>Всего</th></tr></thead><tbody>';
+    months.forEach(b => {
+      const s = b.statuses;
+      html += '<tr data-month="' + b.ym + '"><td>' + esc(b.label) + '</td>' +
+        '<td data-cell="dogovor">' + s.dogovor + '</td><td data-cell="neZakl">' + s.neZakl + '</td>' +
+        '<td data-cell="all">' + s.all + '</td></tr>';
+    });
+    html += '<tr class="total" data-month="total"><td>Итого</td><td data-cell="dogovor">' + totals.dogovor + '</td>' +
+      '<td data-cell="neZakl">' + totals.neZakl + '</td><td data-cell="all">' + totals.all + '</td></tr>';
+    html += '</tbody></table></div>';
+    return html;
+  }
   function econStatusesSection(report) {
     let html = '<div class="section-card econ-sheet" id="econStatusesCard">' +
       '<div class="card-head"><div><div class="card-title">Статусы по месяцам</div>' +
-      '<div class="card-sub">Как лист «Статусы»: количество заказов (выездов) со статусом «Заключен», «Не взят» (включая заказы без статуса) и «Дожим» по месяцу заказа.</div></div></div>';
+      '<div class="card-sub">Как лист «Статусы»: количество заказов (выездов) по месяцу заказа — «Договор» (синий) и «Не заключен» (белый/серый, включая заказы без статуса). Старые статусы перенесены: «Заключен» → «Договор», «Дожим» и «Не взят» → «Не заключен».</div></div></div>';
     if (!report.months.length) {
       html += econEmptyNote('Заказов пока нет — статусы появятся после создания заказов.');
     } else {
-      html += '<div class="econ-table-wrap"><table class="econ-table" id="econStatusesTable"><thead><tr>' +
-        '<th>Месяц</th><th>Заключен</th><th>Не взят</th><th>Дожим</th><th>Всего</th></tr></thead><tbody>';
-      report.months.forEach(b => {
-        const s = b.statuses;
-        html += '<tr data-month="' + b.ym + '"><td>' + esc(b.label) + '</td>' +
-          '<td data-cell="zakl">' + s.zakl + '</td><td data-cell="neVzyat">' + s.neVzyat + '</td>' +
-          '<td data-cell="dozhim">' + s.dozhim + '</td><td data-cell="all">' + s.all + '</td></tr>';
-      });
-      const st = report.statusTotals;
-      html += '<tr class="total" data-month="total"><td>Итого</td><td data-cell="zakl">' + st.zakl + '</td><td data-cell="neVzyat">' + st.neVzyat + '</td>' +
-        '<td data-cell="dozhim">' + st.dozhim + '</td><td data-cell="all">' + st.all + '</td></tr>';
-      html += '</tbody></table></div>';
+      html += econStatusesTableHtml(report.months, report.statusTotals, 'econStatusesTable');
     }
     html += '</div>';
     return html;
@@ -3225,7 +3262,7 @@
   function econStatsSection(report) {
     if (!report.months.length) {
       return '<div class="section-card econ-sheet" id="econStatsCard"><div class="card-head"><div><div class="card-title">Статистика</div>' +
-        '<div class="card-sub">Графики и таблицы по месяцам, в которых есть данные: доходы и расходы, изделия, доход изделия, расходы по категориям, сотрудники, реклама.</div></div></div>' +
+        '<div class="card-sub">Графики и таблицы по месяцам, в которых есть данные: доходы и расходы, статусы, изделия, доход изделия, расходы по категориям, сотрудники, реклама.</div></div></div>' +
         econEmptyNote('Данных пока нет — добавьте доходы или расходы, и статистика появится по всем месяцам с данными.') + '</div>';
     }
     const months = report.months;
@@ -3259,6 +3296,17 @@
       '<div class="econ-stats-grid">' +
         econSimpleBarsHtml('econChartProfitMini', 'График: прибыль по месяцам', months.map(b => ({ label: b.short, value: b.incomeAmount - b.exp.total, cls: 's3' }))) +
       '</div>' +
+    '</div>';
+
+    // 1b. Статусы (те же цифры, что в разделе «Статусы»): по месяцам — договоров, не заключённых, всего + график.
+    html += '<div class="section-card econ-sheet" id="econStatsStatusesCard">' +
+      '<div class="card-head"><div><div class="card-title">Статистика: статусы по месяцам</div>' +
+      '<div class="card-sub">Те же цифры, что в разделе «Статусы»: количество заказов по месяцу — «Договор» (синий) и «Не заключен» (белый/серый), всего.</div></div></div>' +
+      econStatusesTableHtml(months, report.statusTotals, 'econStatsStatusesTable') +
+      econGroupedChartHtml('econChartStatsStatuses', 'График: статусы по месяцам', [
+        { name: 'Договор', cls: 'st-dogovor', values: months.map(b => b.statuses.dogovor) },
+        { name: 'Не заключен', cls: 'st-nezakl', values: months.map(b => b.statuses.neZakl) }
+      ], months, { fmt: v => String(Math.round(Number(v) || 0) + ' шт.') }) +
     '</div>';
 
     // 2. Изделия
@@ -3443,8 +3491,7 @@
       '<div class="input-wrap"><input class="order-input" type="' + (opts.type || 'text') + '"' + (opts.inputmode ? ' inputmode="' + opts.inputmode + '"' : '') + ' autocomplete="off" data-order="' + key + '" value="' + esc(value == null ? '' : value) + '"' + (opts.placeholder ? ' placeholder="' + esc(opts.placeholder) + '"' : '') + '></div></label>';
   }
   function orderStatusHtml(value) {
-    const opts = ['<option value="">Не выбран</option>'].concat(WS_STATUSES.map(s => '<option value="' + esc(s) + '"' + (value === s ? ' selected' : '') + '>' + esc(s) + '</option>')).join('');
-    return '<label class="field"><span class="field-label">Статус</span><div class="select-wrap"><select class="select-input" data-order="status">' + opts + '</select></div></label>';
+    return '<label class="field"><span class="field-label">Статус</span><div class="select-wrap"><select class="select-input" data-order="status">' + orderStatusSelectOptions(value) + '</select></div></label>';
   }
   function orderDesignerHtml(value) {
     const opts = ['<option value="">Не выбран</option>'].concat(WS_DESIGNERS.map(s => '<option value="' + esc(s) + '"' + (value === s ? ' selected' : '') + '>' + esc(s) + '</option>')).join('');
@@ -3475,7 +3522,7 @@
         orderInputHtml('rate', 'Курс', o.rate, { inputmode: 'decimal', placeholder: '3' }) +
         (cat === 'curtains' ?
           '<div class="toggle-row" style="grid-column:1/-1;border-bottom:none;border-top:1px solid var(--line);margin-top:2px">' +
-            '<div class="toggle-text"><div class="toggle-label">Навеска</div><div class="toggle-hint">Для штор: «Да» — в спецификацию выводится стоимость навески для дизайнера: (гардина + портьера) × 8 + подкладка × 4. «Нет» — навеска 0 руб.</div></div>' +
+            '<div class="toggle-text"><div class="toggle-label">Навеска</div><div class="toggle-hint">Для штор: «Да» — в спецификацию выводится стоимость навески для дизайнера: (гардина + портьера) × 8 + подкладка × 4. «Нет» — навеска 0 Br.</div></div>' +
             '<label class="switch"><input type="checkbox" data-order-toggle="naveska"' + (o.naveska ? ' checked' : '') + '><span class="slider"></span></label>' +
           '</div>' : '') +
       '</div>' +
@@ -3540,7 +3587,7 @@
       const m = wsCurtainsMetrics(item, wsWorking.ws, order);
       rows.push({ label: 'Метраж ' + (m.type === 'Гардина' ? 'гардины' : 'портьер') + ' для заказа', value: wsFmtRu(m.mainMetre, 3) + ' м' });
       if (m.hasLining) rows.push({ label: 'Метраж подкладки', value: m.liningInSpec ? wsFmtRu(m.liningMetre, 3) + ' м' : 'не выводится (переключатель выключен)' });
-      rows.push({ label: 'Навеска для дизайнера', value: m.naveskaOn ? wsFmtRu(m.naveska, 3) + ' руб.' : '0 руб. (навеска выключена)' });
+      rows.push({ label: 'Навеска для дизайнера', value: m.naveskaOn ? wsFmtRu(m.naveska, 3) + ' Br.' : '0 Br (навеска выключена)' });
       footerLabel = 'Метраж';
       footerValue = wsFmtRu(m.mainMetre + m.liningMetre, 3) + ' м';
     } else if (cat === 'plisse') {
@@ -3721,7 +3768,7 @@
     }
     html += '<div class="spec-card spec-notes"><div class="card-title">Как собирается текст</div><ul>' +
       '<li><b>Римские:</b> шапка «(дата монтажа − 7 дней)/адрес»; блоки по окнам, барабаны и палочки (в палочках − 1), цепь; для «Двойной» — второй блок ночной шторы; ткани и строка «Монтаж» с комментарием.</li>' +
-      '<li><b>Шторы:</b> дата в шапке = дата монтажа − 7 дней; комната, изделие и ширина; ткани с метражом; карнизы и фурнитура из блока «Аксессуары» изделия; «Навеска … руб.» при включённом переключателе «Навеска».</li>' +
+      '<li><b>Шторы:</b> дата в шапке = дата монтажа − 7 дней; комната, изделие и ширина; ткани с метражом; карнизы и фурнитура из блока «Аксессуары» изделия; «Навеска … Br.» при включённом переключателе «Навеска».</li>' +
       '<li><b>Плиссе:</b> дата в шапке = дата монтажа в формате ДД.ММ.ГГ; производитель, установка, место, ткань; строки «ширина–высота (Nшт), фурнитура»; ниже «Монтаж» и комментарий.</li>' +
       '<li><b>Роль (Uni2 Свободные):</b> шапка «дата монтажа ДД.ММ.ГГ/адрес»; ткань и вариант ширины («По ткани» / «Габарит»), через пустую строку — место, диаметр вала (до 120 → Ø19, до 190 → Ø25, до 240 → Ø32, иначе Ø45 мм), строка «ширина-высота управление фурнитура», строка «Цепь размер цвет»; затем «Монтаж» и комментарий.</li>' +
       '<li><b>Uni2:</b> шапка «дата монтажа ДД.ММ.ГГГГ/адрес»; место, «uni2», ткань, строка «ширина-высота управление (Nшт) мех-зм, фурнитура»; монтаж и комментарий.</li>' +
@@ -4197,7 +4244,7 @@
       product: econFieldVal('product') || 'Прочее',
       amount: amount,
       cost: cost,
-      status: econFieldVal('status') || 'Заключен',
+      status: normalizeOrderStatus(econFieldVal('status')) || 'Договор',
       comment: econFieldVal('comment')
     };
     const now = Date.now();
@@ -4574,6 +4621,29 @@
         if (!db.sync) db.sync = { url: '', token: '', lastSyncAt: 0 };
         db.sync[t.dataset.syncField] = String(t.value || '').trim();
         saveDb();
+        return;
+      }
+      if (t.dataset && (t.dataset.econNav === 'year' || t.dataset.econNav === 'month')) {
+        const cur = String(econTab || 'dashboard');
+        const curValid = cur !== 'dashboard' && econNavTabValid(cur);
+        const curY = curValid ? Number(cur.slice(0, 4)) : (ECON_NAV_YEARS.indexOf(econNavYear) >= 0 ? econNavYear : 2026);
+        const curM = curValid ? Number(cur.slice(5, 7)) : 0;
+        if (t.dataset.econNav === 'month') {
+          const nm = Number(t.value) || 0;
+          if (!nm || nm < 1 || nm > 12) return;
+          econNavYear = curY;
+          econNavMonth = nm;
+          econTab = econYm(curY, nm);
+          renderAll();
+          return;
+        }
+        const ny = ECON_NAV_YEARS.indexOf(Number(t.value)) >= 0 ? Number(t.value) : curY;
+        econNavYear = ny;
+        if (curValid) {
+          econTab = econYm(ny, curM);
+          econNavMonth = curM;
+        }
+        renderAll();
         return;
       }
       if (t.dataset && t.dataset.econChartPeriod !== undefined) {

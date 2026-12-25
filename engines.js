@@ -202,7 +202,7 @@ const TARIFF_SCHEMA = [
       ['liningFabricPerM2', 'Подкладка Блэкаут, за 1 м²', 'у.е.'],
       ['overheadHeight', 'Высота для коэффициента навески', 'см'],
       ['overheadFactor', 'Коэффициент навески при высоте выше', 'множ.'],
-      ['fixedFee', 'Фиксированная надбавка к изделию', 'руб.']
+      ['fixedFee', 'Фиксированная надбавка к изделию', 'Br']
     ]
   },
   {
@@ -280,7 +280,7 @@ const CATEGORIES = {
       selectField('sewType', 'Тип пошива', optList([['Лента', 'Лента'], ['Кулиска', 'Кулиска']])),
       numberField('fabricPrice', 'Цена ткани', 'у.е./м²', { min: 0 }),
       numberField('qty', 'Количество', 'шт.', { min: 1, step: 1 }),
-      numberField('rate', 'Курс', 'руб.', { min: 0.01, hint: 'Курс пересчёта валюты прайса в рубли' }),
+      numberField('rate', 'Курс', 'Br', { min: 0.01, hint: 'Курс пересчёта валюты прайса в Br' }),
       sectionField('Аксессуары для римской шторы', 'Необязательный блок: цветной кронштейн, комбинированная ткань, цепь хром, утяжелитель, тесьма, декор торца'),
       toggleField('accEnabled', 'Добавить аксессуары', 'Если выключено — считается только сама римская штора'),
       selectField('bracketSize', 'Цветной кронштейн с крышкой', bracketOpts(false), { show: v => v.accEnabled, default: '' }),
@@ -316,7 +316,7 @@ const CATEGORIES = {
       selectField('lining', 'Подкладка', [{ value: '', label: 'Без подкладки' }, { value: 'Подкладка Блэкаут', label: 'Подкладка Блэкаут' }]),
       toggleField('naveska', 'Навеска', 'Стоимость навески = (пошив + подкладка) / 2; при высоте выше 289 см — коэффициент 1,5'),
       numberField('qty', 'Количество', 'шт.', { min: 1, step: 1 }),
-      numberField('rate', 'Курс', 'руб.', { min: 0.01 }),
+      numberField('rate', 'Курс', 'Br', { min: 0.01 }),
       sectionField('Аксессуары для штор', 'Необязательный блок: карниз, электропривод, монтаж, пульт, закругления, кронштейны'),
       toggleField('accEnabled', 'Добавить аксессуары', 'Считаются в стоимости этого изделия'),
       selectField('corniceType', 'Карниз', [{ value: '', label: 'Не выбран' }, { value: 'Д 2', label: 'Д 2' }, { value: 'Д 6', label: 'Д 6' }, { value: 'Электро', label: 'Электро' }], { show: v => v.accEnabled }),
@@ -344,7 +344,7 @@ const CATEGORIES = {
       toggleField('spring', 'Пружинный механизм', 'Доплата 45 у.е. × курс за изделие'),
       toggleField('colorFurniture', 'Цветная фурнитура', 'Надбавка 20 % к стоимости изделия'),
       numberField('qty', 'Количество', 'шт.', { min: 1, step: 1 }),
-      numberField('rate', 'Курс', 'руб.', { min: 0.01 })
+      numberField('rate', 'Курс', 'Br', { min: 0.01 })
     ],
     required: ['width', 'category', 'qty', 'rate']
   },
@@ -364,7 +364,7 @@ const CATEGORIES = {
       numberField('chainMeters', 'Метров цепи', 'м', { min: 0 }),
       selectField('valve', 'Вал', [{ value: '', label: 'Не учитывать' }, { value: '19', label: '19 — стандарт для 30–120 см' }, { value: '25', label: '25' }, { value: '32', label: '32' }, { value: '45', label: '45' }], { hint: 'Для нестандартного вала начисляется надбавка к базовой стоимости' }),
       numberField('qty', 'Количество', 'шт.', { min: 1, step: 1 }),
-      numberField('rate', 'Курс', 'руб.', { min: 0.01 })
+      numberField('rate', 'Курс', 'Br', { min: 0.01 })
     ],
     required: ['width', 'category', 'qty', 'rate']
   },
@@ -380,7 +380,7 @@ const CATEGORIES = {
       selectField('cat', 'Категория-высота', LOOKUP.dn.labels.map(l => ({ value: l, label: l.replace('К', 'К ') }))),
       toggleField('colorFurniture', 'Цветная фурнитура', 'Надбавка 20 % к стоимости изделия'),
       numberField('qty', 'Количество', 'шт.', { min: 1, step: 1 }),
-      numberField('rate', 'Курс', 'руб.', { min: 0.01 })
+      numberField('rate', 'Курс', 'Br', { min: 0.01 })
     ],
     required: ['width', 'cat', 'qty', 'rate']
   },
@@ -398,7 +398,7 @@ const CATEGORIES = {
       numberField('chainMeters', 'Метров цепи', 'м', { min: 0 }),
       toggleField('colorFurniture', 'Цветная фурнитура', 'Надбавка 10 % к стоимости'),
       numberField('qty', 'Количество', 'шт.', { min: 1, step: 1 }),
-      numberField('rate', 'Курс', 'руб.', { min: 0.01 })
+      numberField('rate', 'Курс', 'Br', { min: 0.01 })
     ],
     required: ['width', 'height', 'qty', 'rate']
   },
@@ -414,7 +414,7 @@ const CATEGORIES = {
       numberField('height', 'Высота', 'см', { min: 1 }),
       selectField('pricePerM2', 'Цена за м²', optList([60, 70, 80, 90]), { unit: 'у.е./м²' }),
       numberField('qty', 'Количество', 'шт.', { min: 1, step: 1 }),
-      numberField('rate', 'Курс', 'руб.', { min: 0.01 })
+      numberField('rate', 'Курс', 'Br', { min: 0.01 })
     ],
     required: ['width', 'height', 'qty', 'rate']
   },
@@ -431,7 +431,7 @@ const CATEGORIES = {
       selectField('lamella', 'Ламель', [{ value: '25мм', label: '25 мм (150 у.е./м²)' }, { value: '50мм', label: '50 мм (130 у.е./м²)' }]),
       selectField('mount', 'Крепление', optList([['Трос', 'Трос'], ['Тесьма', 'Тесьма']]), { hint: 'Крепление на тесьме: 10 у.е. за м²' }),
       numberField('qty', 'Количество', 'шт.', { min: 1, step: 1 }),
-      numberField('rate', 'Курс', 'руб.', { min: 0.01 })
+      numberField('rate', 'Курс', 'Br', { min: 0.01 })
     ],
     required: ['width', 'height', 'lamella', 'qty', 'rate']
   },
@@ -450,7 +450,7 @@ const CATEGORIES = {
       selectField('lamella', 'Ламель', [{ value: '50мм', label: '50 мм' }, { value: '25мм', label: '25 мм' }]),
       selectField('mount', 'Крепление', optList([['Трос', 'Трос'], ['Тесьма', 'Тесьма']]), { hint: 'Крепление на тесьме: 10 у.е. за м²' }),
       numberField('qty', 'Количество', 'шт.', { min: 1, step: 1 }),
-      numberField('rate', 'Курс', 'руб.', { min: 0.01 })
+      numberField('rate', 'Курс', 'Br', { min: 0.01 })
     ],
     required: ['manufacturer', 'material', 'width', 'height', 'lamella', 'qty', 'rate']
   },
@@ -469,7 +469,7 @@ const CATEGORIES = {
       numberField('qty', 'Количество', 'шт.', { min: 1, step: 1 })
     ],
     required: ['product', 'width', 'height', 'qty'],
-    hint: 'Цены в рублях по таблице листа «Маскитки»; высота свыше 240 см и двойное плиссе — коэффициент 1,15.'
+    hint: 'Цены в Br по таблице листа «Маскитки»; высота свыше 240 см и двойное плиссе — коэффициент 1,15.'
   },
   cafe: {
     title: 'Кафе',
@@ -483,7 +483,7 @@ const CATEGORIES = {
       numberField('height', 'Высота', 'см', { min: 1 }),
       numberField('fabricPrice', 'Цена ткани', 'у.е./м', { min: 0 }),
       numberField('qty', 'Количество', 'шт.', { min: 1, step: 1 }),
-      numberField('rate', 'Курс', 'руб.', { min: 0.01 })
+      numberField('rate', 'Курс', 'Br', { min: 0.01 })
     ],
     required: ['width', 'height', 'fabricPrice', 'qty', 'rate'],
     hint: 'Расчёт по формулам листа «Кафе». Коэффициент и тип карниза из исходного файла в формулах не участвовали.'
@@ -504,9 +504,9 @@ const CATEGORIES = {
       selectField('unit', 'Единица измерения', optList(FREE_UNITS)),
       numberField('qty', 'Количество', '', { min: 1, step: 1 }),
       sectionField('Стоимость', 'Заполните сумму договора — или цену за единицу: тогда сумма посчитается как цена × количество.'),
-      numberField('price', 'Цена за единицу', '₽', { min: 0 }),
-      numberField('amount', 'Сумма договора', '₽', { min: 0, hint: 'Если пусто — считается как цена за единицу × количество' }),
-      numberField('cost', 'Себестоимость', '₽', { min: 0, hint: 'Необязательно: сколько изделие стоит вам. Нужна для дохода в «Экономике»; если пусто — доход равен сумме договора' }),
+      numberField('price', 'Цена за единицу', 'Br', { min: 0 }),
+      numberField('amount', 'Сумма договора', 'Br', { min: 0, hint: 'Если пусто — считается как цена за единицу × количество' }),
+      numberField('cost', 'Себестоимость', 'Br', { min: 0, hint: 'Необязательно: сколько изделие стоит вам. Нужна для дохода в «Экономике»; если пусто — доход равен сумме договора' }),
       sectionField('Детали', 'Необязательные поля — помогают в спецификации и поиске'),
       selectField('room', 'Помещение', optList([['', '— не выбрано —'], 'Гостиная', 'Спальня', 'Кухня', 'Детская', 'Прихожая', 'Ванная', 'Кабинет', 'Балкон', 'Лестница', 'Другое'])),
       comboField('material', 'Материал / ткань', FREE_MATERIALS),
@@ -908,7 +908,7 @@ function calcPlisse(v, t) {
       title: 'Плиссе',
       rows: [
         { label: 'Квадратура', value: area, display: 'number', note: 'м²' },
-        { label: 'Цена в руб. за 1 м²', value: priceRub },
+        { label: 'Цена в Br за 1 м²', value: priceRub },
         { label: 'Стоимость за 1 шт. (не менее 1 м²)', value: areaCost, strong: true },
         { label: 'Количество', value: qty, display: 'number' },
         { label: 'Итого за изделия', value: base, strong: true }
@@ -1300,8 +1300,8 @@ const DEFAULT_TARIFFS = {
     remote: 30,
     overheadHeight: 289,
     overheadFactor: 1.5,
-    fixedFee: 45,       // фиксированная надбавка к изделию, руб.
-    liningFee: 20       // надбавка за подкладку к изделию, руб.
+    fixedFee: 45,       // фиксированная надбавка к изделию, Br
+    liningFee: 20       // надбавка за подкладку к изделию, Br
   },
   romanAcc: {
     chromeChainPerM: 4,
@@ -1359,8 +1359,8 @@ const TARIFF_SCHEMA = [
       ['remote', 'Пульт', 'у.е.'],
       ['overheadHeight', 'Высота для коэффициента навески', 'см'],
       ['overheadFactor', 'Коэффициент навески при высоте выше', 'множ.'],
-      ['fixedFee', 'Фиксированная надбавка к изделию', 'руб.'],
-      ['liningFee', 'Надбавка за подкладку к изделию', 'руб.']
+      ['fixedFee', 'Фиксированная надбавка к изделию', 'Br'],
+      ['liningFee', 'Надбавка за подкладку к изделию', 'Br']
     ]
   },
   {
@@ -1430,7 +1430,7 @@ const CATEGORIES = {
       selectField('sewType', 'Тип пошива', optList([['Лента', 'Лента'], ['Кулиска', 'Кулиска']])),
       numberField('fabricPrice', 'Цена ткани', 'у.е./м²', { min: 0 }),
       numberField('qty', 'Количество', 'шт.', { min: 1, step: 1 }),
-      numberField('rate', 'Курс', 'руб.', { min: 0.01, hint: 'Курс пересчёта валюты прайса в рубли' }),
+      numberField('rate', 'Курс', 'Br', { min: 0.01, hint: 'Курс пересчёта валюты прайса в Br' }),
       sectionField('Аксессуары для римской шторы', 'Необязательный блок: цветной кронштейн, комбинированная ткань, цепь хром, утяжелитель, тесьма, декор торца. В смете учитывается отдельной строкой «Аксессуары для римских».'),
       toggleField('accEnabled', 'Добавить аксессуары', 'Если выключено — считается только сама римская штора'),
       selectField('bracketSize', 'Цветной кронштейн с крышкой', bracketOpts(false), { show: v => v.accEnabled, default: '' }),
@@ -1467,7 +1467,7 @@ const CATEGORIES = {
       numberField('liningPrice', 'Цена подкладки', 'у.е./м', { min: 0, show: v => v.lining === 'Подкладка', hint: 'В AppSheet поле текстовое и необязательное: если пусто — цена подкладки 0' }),
       toggleField('naveska', 'Навеска', 'Навеска = 0,5 × пошив + 0,25 × пошив подкладки; при высоте выше 289 см — коэффициент 1,5'),
       selectField('qty', 'Количество', optList([1, 2, 3, 4, 5, 6]), { unit: 'шт.' }),
-      numberField('rate', 'Курс', 'руб.', { min: 0.01 }),
+      numberField('rate', 'Курс', 'Br', { min: 0.01 }),
       sectionField('Аксессуары для штор', 'Необязательный блок: карниз, электропривод, монтаж, пульт, закругления, кронштейны. В смете учитывается отдельной строкой «Аксессуары штор».'),
       toggleField('accEnabled', 'Добавить аксессуары', 'Если выключено — считаются только сами шторы (смета: «Шторы» и «Шторы с аксессуарами»)'),
       selectField('corniceType', 'Карниз', optList([['Д 2', 'Д 2'], ['Д 2 усиленный', 'Д 2 усиленный'], ['Д 6', 'Д 6'], ['Электро', 'Электро']]), { show: v => v.accEnabled }),
@@ -1497,7 +1497,7 @@ const CATEGORIES = {
       toggleField('colorFurniture', 'Цветная фурнитура', 'Фурнитура с П образ. направл. коричневый, темно-серый (антрацит). В AppSheet надбавка 20 %: (база + высота) × 1,2 − база'),
       selectField('valve', 'Вал (служебное поле)', [{ value: '', label: 'Не учитывать — как в AppSheet' }, { value: '25', label: '25' }, { value: '32', label: '32' }, { value: '45', label: '45' }], { hint: 'В форме AppSheet поле «Вал» скрыто и пустое, поэтому надбавка обычно не начисляется. Здесь вал можно выбрать вручную: для нестандартного вала начисляется надбавка к базовой стоимости.' }),
       numberField('qty', 'Количество', 'шт.', { min: 1, step: 1 }),
-      numberField('rate', 'Курс', 'руб.', { min: 0.01 })
+      numberField('rate', 'Курс', 'Br', { min: 0.01 })
     ],
     required: ['width', 'category', 'qty', 'rate']
   },
@@ -1513,7 +1513,7 @@ const CATEGORIES = {
       numberField('height', 'Высота', 'см', { min: 1 }),
       selectField('pricePerM2', 'Цена за м²', optList([60, 70, 80, 90]), { unit: 'у.е./м²' }),
       numberField('qty', 'Количество', 'шт.', { min: 1, step: 1 }),
-      numberField('rate', 'Курс', 'руб.', { min: 0.01 })
+      numberField('rate', 'Курс', 'Br', { min: 0.01 })
     ],
     required: ['width', 'height', 'qty', 'rate']
   },
@@ -1530,7 +1530,7 @@ const CATEGORIES = {
       selectField('lamella', 'Ламель', [{ value: '25мм', label: '25 мм (150 у.е./м²)' }, { value: '50мм', label: '50 мм (130 у.е./м²)' }]),
       selectField('mount', 'Крепление', optList([['Трос', 'Трос'], ['Тесьма', 'Тесьма']]), { hint: 'Крепление на тесьме: 10 у.е. за м²' }),
       numberField('qty', 'Количество', 'шт.', { min: 1, step: 1 }),
-      numberField('rate', 'Курс', 'руб.', { min: 0.01 })
+      numberField('rate', 'Курс', 'Br', { min: 0.01 })
     ],
     required: ['width', 'height', 'lamella', 'qty', 'rate']
   },
@@ -1550,9 +1550,9 @@ const CATEGORIES = {
       selectField('unit', 'Единица измерения', optList(FREE_UNITS)),
       numberField('qty', 'Количество', '', { min: 1, step: 1 }),
       sectionField('Стоимость', 'Заполните сумму договора — или цену за единицу: тогда сумма посчитается как цена × количество.'),
-      numberField('price', 'Цена за единицу', '₽', { min: 0 }),
-      numberField('amount', 'Сумма договора', '₽', { min: 0, hint: 'Если пусто — считается как цена за единицу × количество' }),
-      numberField('cost', 'Себестоимость', '₽', { min: 0, hint: 'Необязательно: сколько изделие стоит вам. Нужна для дохода в «Экономике»; если пусто — доход равен сумме договора' }),
+      numberField('price', 'Цена за единицу', 'Br', { min: 0 }),
+      numberField('amount', 'Сумма договора', 'Br', { min: 0, hint: 'Если пусто — считается как цена за единицу × количество' }),
+      numberField('cost', 'Себестоимость', 'Br', { min: 0, hint: 'Необязательно: сколько изделие стоит вам. Нужна для дохода в «Экономике»; если пусто — доход равен сумме договора' }),
       sectionField('Детали', 'Необязательные поля — помогают в спецификации и поиске'),
       selectField('room', 'Помещение', optList([['', '— не выбрано —'], 'Гостиная', 'Спальня', 'Кухня', 'Детская', 'Прихожая', 'Ванная', 'Кабинет', 'Балкон', 'Лестница', 'Другое'])),
       comboField('material', 'Материал / ткань', FREE_MATERIALS),
@@ -1859,7 +1859,7 @@ function calcPlisse(v, t) {
       title: 'Плиссе',
       rows: [
         { label: 'Квадратура', value: area, display: 'number', note: 'м²' },
-        { label: 'Цена в руб. за 1 м²', value: priceRub },
+        { label: 'Цена в Br за 1 м²', value: priceRub },
         { label: 'Стоимость за 1 шт. (не менее 1 м²)', value: areaCost, strong: true },
         { label: 'Количество', value: qty, display: 'number' },
         { label: 'Итого за изделия', value: base, strong: true }

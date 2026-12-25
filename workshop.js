@@ -20,7 +20,19 @@ const WS_ROMAN_KINDS = ['Одинарная', 'Двойная'];
 const WS_ROMAN_CONTROLS = ['L', 'R', 'LR'];
 const WS_ROMAN_FOLDS = ['Кулиска наружу', 'Лента одна строчка', 'Кулиска внутрь', 'Лента две строчки'];
 const WS_CHAINS = ['Белая пласт', 'Хром мет'];
-const WS_STATUSES = ['Заключен', 'Дожим', 'Не взят'];
+// Статусы заказа (версия 1.8): только два — «Договор» (синий) и «Не заключен» (белый/серый).
+// Старые значения переносятся: «Заключен» → «Договор», «Дожим»/«Не взят» → «Не заключен».
+const WS_STATUSES = ['Договор', 'Не заключен'];
+function normalizeOrderStatus(v) {
+  const s = String(v == null ? '' : v).trim();
+  if (!s) return '';
+  if (s === 'Договор') return 'Договор';
+  if (s === 'Не заключен' || s === 'Не заключён') return 'Не заключен';
+  if (s === 'Заключен' || s === 'Заключён') return 'Договор';
+  return 'Не заключен';
+}
+function orderStatusDisplay(v) { return normalizeOrderStatus(v) || 'Не заключен'; }
+function isOrderStatusDogovor(v) { return normalizeOrderStatus(v) === 'Договор'; }
 const WS_PLISSE_PRODUCERS = ['СЗС', 'Delfa'];
 const WS_PLISSE_INSTALLS = ['На кронштейны', 'В проем'];
 const WS_PLISSE_FURNITURE = ['коричневый', 'темно-серый', 'антрацит'];
@@ -68,7 +80,7 @@ function normalizeOrder(raw) {
   if (raw && typeof raw === 'object') {
     for (const k of Object.keys(o)) {
       if (raw[k] == null) continue;
-      o[k] = k === 'naveska' ? !!raw[k] : String(raw[k]);
+      o[k] = k === 'naveska' ? !!raw[k] : (k === 'status' ? normalizeOrderStatus(raw[k]) : String(raw[k]));
     }
   }
   return o;
@@ -545,7 +557,7 @@ function buildItemSpec(item) {
     if (fabricLines.length) parts.push(fabricLines.join('\n'));
     if (corniceBlocks.length) parts.push(corniceBlocks.join('\n\n'));
     const d = wsFmtDate(order.installDate || '');
-    parts.push((d ? d + ' ' : '') + 'Навеска ' + wsFmtRu(wsRound(m.naveska, 3), 3) + ' руб.');
+    parts.push((d ? d + ' ' : '') + 'Навеска ' + wsFmtRu(wsRound(m.naveska, 3), 3) + ' Br');
     if (order.comment && String(order.comment).trim()) parts.push(String(order.comment).trim());
     out.text = parts.filter(Boolean).join('\n\n');
     if (out.text) out.title = 'Шторы';
