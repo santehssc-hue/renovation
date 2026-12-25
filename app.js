@@ -1123,7 +1123,6 @@
     econEditExpenseId = null;
     econEditIncomeId = null;
     econExpFormCat = '';
-    econChartPeriod = 'all';
     closeAllOverlays();
     showLogin();
   }
@@ -1414,10 +1413,37 @@
   }
 
   // ---------- Калькулятор (изделия расчета) ----------
+  // «Свободная форма»: сумма договора (или цена × количество) и себестоимость для «Экономики».
+  function freeInputsAmount(inputs) {
+    const v = inputs || {};
+    if (String(v.amount == null ? '' : v.amount).trim() !== '' && N(v.amount) > 0) return N(v.amount);
+    return N(v.price) * N(v.qty);
+  }
+  function freeOrderAmountText(inputs) {
+    const a = freeInputsAmount(inputs);
+    return a > 0 ? String(Math.round(a * 100) / 100) : '';
+  }
+  function orderItemCost(view) {
+    if (view && view.cat === 'free') return Math.max(0, N((view.inputs || {}).cost));
+    return calcFor(view).total;
+  }
+  function orderItemContractAmount(item, view) {
+    const per = (item && item.order) || {};
+    const raw = String(per.amount == null ? '' : per.amount).trim();
+    if (raw !== '') return N(raw);
+    if (item && item.cat === 'free') return freeInputsAmount((view && view.inputs) || item.inputs);
+    return 0;
+  }
   function itemMetaText(item, res) {
     const v = item.inputs || {};
     const parts = [];
-    if (item.cat === 'masks') {
+    if (item.cat === 'free') {
+      if (String(v.kind || '').trim()) parts.push(String(v.kind).trim());
+      parts.push('Кол-во: ' + N(v.qty) + (String(v.unit || '').trim() ? ' ' + String(v.unit).trim() : ''));
+      const amt = freeInputsAmount(v);
+      if (amt > 0) parts.push('сумма договора: ' + fmtMoney(amt));
+      if (String(v.room || '').trim()) parts.push(String(v.room).trim());
+    } else if (item.cat === 'masks') {
       parts.push(String(v.color || ''));
       parts.push('Кол-во: ' + N(v.qty));
     } else {
@@ -1528,7 +1554,7 @@
       parts.push(wsN > 0 ? '«Заполни»: полей ' + wsN : '«Заполни» не заполнено');
     }
     const per = item.order || {};
-    if (String(per.amount == null ? '' : per.amount).trim() !== '') parts.push('сумма: ' + fmtMoney(N(per.amount)));
+    if (item.cat !== 'free' && String(per.amount == null ? '' : per.amount).trim() !== '') parts.push('сумма: ' + fmtMoney(N(per.amount)));
     if (String(per.comment == null ? '' : per.comment).trim() !== '') parts.push('комментарий: ' + String(per.comment).trim());
     if (per.naveska) parts.push('навеска');
     const ec = item.economy || {};
@@ -1721,11 +1747,15 @@
       return;
     }
     const now = Date.now();
+    const uid = currentUser() ? currentUser().id : '';
+    const copyOrder = { amount: '', comment: (src.order || {}).comment || '', naveska: !!(src.order || {}).naveska };
+    if (src.cat === 'free') copyOrder.amount = String((src.order || {}).amount != null ? (src.order || {}).amount : freeOrderAmountText(src.inputs));
     const copy = normalizeOrderItem({
       id: newId(), cat: src.cat, profile: src.profile || order.profile || state.profile,
       createdAt: now, updatedAt: now,
       ws: clone(src.ws || {}), inputs: clone(src.inputs || {}),
-      order: { amount: '', comment: (src.order || {}).comment || '', naveska: !!(src.order || {}).naveska }
+      order: copyOrder,
+      economy: src.cat === 'free' ? { readyAt: now, readyBy: uid, sentAt: 0 } : undefined
     }, order.profile || state.profile);
     order.items.push(copy);
     touchOrder(order, now);
@@ -1759,10 +1789,12 @@
       return null;
     }
     const now = Date.now();
+    const uid = currentUser() ? currentUser().id : '';
     const oi = normalizeOrderItem({
       id: newId(), cat: calc.cat, profile: order.profile || state.profile,
       createdAt: now, updatedAt: now, ws: {}, inputs: clone(calc.inputs || {}),
-      order: { amount: '', comment: '', naveska: false }
+      order: { amount: calc.cat === 'free' ? freeOrderAmountText(calc.inputs) : '', comment: '', naveska: false },
+      economy: calc.cat === 'free' ? { readyAt: now, readyBy: uid, sentAt: 0 } : undefined
     }, order.profile || state.profile);
     order.items.push(oi);
     touchOrder(order, now);
@@ -1999,6 +2031,36 @@
   const ECON_PERIOD_SHORT = '2026–2027';
   const ECON_PERIOD_TOTAL_LABEL = 'Итого · июнь 2026 – декабрь 2027';
   const ECON_MONTHS = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
+  // Выбор месяца/года на дашборде (графики): с 2026 по 2030 год. Выбор сохраняется между перерисовками и перезагрузками.
+  const ECON_CHART_YEARS = [2026, 2027, 2028, 2029, 2030];
+  const ECON_CHART_PERIOD_KEY = 'renovation_calc_econ_chart_period';
+  function econChartPeriods() {
+    const out = [];
+    ECON_CHART_YEARS.forEach(y => {
+      for (let m = 1; m <= 12; m++) {
+        out.push({ ym: econYm(y, m), y: y, m: m, label: ECON_MONTHS[m - 1] + ' ' + y, short: ECON_MONTHS_SHORT[m - 1] + ' ' + String(y).slice(-2) });
+      }
+    });
+    return out;
+  }
+  function econChartPeriodValid(v) {
+    if (v === 'all') return true;
+    return /^\d{4}-(0[1-9]|1[0-2])$/.test(String(v || '')) && ECON_CHART_YEARS.indexOf(Number(String(v).slice(0, 4))) >= 0;
+  }
+  function econChartPeriodMeta(v) {
+    if (v === 'all' || !econChartPeriodValid(v)) return { label: ECON_PERIOD_TITLE, short: ECON_PERIOD_SHORT };
+    const y = Number(String(v).slice(0, 4)), m = Number(String(v).slice(5, 7));
+    return { label: ECON_MONTHS[m - 1] + ' ' + y, short: ECON_MONTHS_SHORT[m - 1] + ' ' + String(y).slice(-2) };
+  }
+  function econChartPeriodLoad() {
+    try {
+      const saved = window.localStorage ? window.localStorage.getItem(ECON_CHART_PERIOD_KEY) : null;
+      if (saved && econChartPeriodValid(saved)) econChartPeriod = saved;
+    } catch (e) {}
+  }
+  function econChartPeriodSave(v) {
+    try { if (window.localStorage) window.localStorage.setItem(ECON_CHART_PERIOD_KEY, v); } catch (e) {}
+  }
   function econInPeriod(ym) { return ym >= ECON_PERIOD_START && ym <= ECON_PERIOD_END; }
   function econPeriodMonths() {
     const out = [];
@@ -2056,9 +2118,9 @@
     liveOrders().forEach(o => {
       (o.items || []).forEach(it => {
         if (!it.economy || !Number(it.economy.readyAt)) return;
-        const amount = N((it.order || {}).amount);
         const view = orderItemView(o, it);
-        const cost = calcFor(view).total;
+        const amount = orderItemContractAmount(it, view);
+        const cost = orderItemCost(view);
         const dk = econDesignerKey(o);
         const mon = econItemMonth(o, it);
         const ym = mon.y + '-' + pad2(mon.m);
@@ -2361,6 +2423,7 @@
     if (cat === 'blinds' || cat === 'blindsAll') return 'Жалюзи';
     if (cat === 'masks') return /плиссе/i.test(String(inputs.product || '')) ? 'Плиссе' : 'Москитка';
     if (cat === 'cafe') return 'Кафе';
+    if (cat === 'free') return String(inputs.product || '').trim() || 'Свободная форма';
     const e = PROFILE_ENGINES[(item && item.profile) || 'andrei'] || PROFILE_ENGINES.andrei;
     return (e.CATEGORIES[cat] && e.CATEGORIES[cat].title) || String(cat || 'Прочее');
   }
@@ -2370,8 +2433,8 @@
       (o.items || []).forEach(it => {
         if (!it.economy || !Number(it.economy.readyAt)) return;
         const view = orderItemView(o, it);
-        const amount = N((it.order || {}).amount);
-        const cost = calcFor(view).total;
+        const amount = orderItemContractAmount(it, view);
+        const cost = orderItemCost(view);
         const f = normalizeOrder(o.order || {});
         const mon = econItemMonth(o, it);
         const dk = econDesignerKey(o);
@@ -2837,11 +2900,10 @@
   }
   function econChartsBlockHtml(id, report, period, opts) {
     opts = opts || {};
-    const chartMonths = report.months.filter(b => econInPeriod(b.ym) && (b.incomeAmount !== 0 || b.exp.total !== 0 || b.exp.checksTotal !== 0));
-    if (period !== 'all' && !chartMonths.some(b => b.ym === period)) period = 'all';
-    const cur = period === 'all' ? null : chartMonths.find(b => b.ym === period);
-    const scopeLabel = period === 'all' ? ECON_PERIOD_TITLE : (cur ? cur.label : '');
-    const scopeShort = period === 'all' ? ECON_PERIOD_SHORT : (cur ? cur.short : '');
+    if (!econChartPeriodValid(period)) period = 'all';
+    const curMeta = econChartPeriodMeta(period);
+    const scopeLabel = curMeta.label;
+    const scopeShort = curMeta.short;
     const prefix = opts.prefix || 'econDash';
     const data = econChartsData(report, period);
     let cards = '';
@@ -2864,10 +2926,15 @@
     let head = '<div class="econ-charts-head"><div><div class="econ-charts-title">Графики · ' + esc(scopeLabel) + '</div>' +
       '<div class="econ-charts-sub">Как дашборд AppSheet: доход и расход, изделия, доход изделия, сотрудники, статистика расходов, категории и реклама.</div></div>';
     if (opts.periodPicker) {
-      head += '<select class="econ-input econ-chart-period" data-econ-chart-period aria-label="Период графиков">' +
+      const groupsHtml = ECON_CHART_YEARS.map(y =>
+        '<optgroup label="' + y + '">' +
+        econChartPeriods().filter(p => p.y === y).map(p =>
+          '<option value="' + esc(p.ym) + '"' + (period === p.ym ? ' selected' : '') + '>' + esc(p.label) + '</option>'
+        ).join('') + '</optgroup>'
+      ).join('');
+      head += '<select class="econ-input econ-chart-period" data-econ-chart-period aria-label="Период графиков: месяц и год">' +
         '<option value="all"' + (period === 'all' ? ' selected' : '') + '>Весь период · ' + esc(ECON_PERIOD_TITLE) + '</option>' +
-        chartMonths.map(b => '<option value="' + esc(b.ym) + '"' + (period === b.ym ? ' selected' : '') + '>' + esc(b.label) + '</option>').join('') +
-        '</select>';
+        groupsHtml + '</select>';
     }
     head += '</div>';
     return '<div class="econ-charts" id="' + id + '">' + head + '<div class="econ-charts-grid">' + cards + '</div></div>';
@@ -3444,7 +3511,9 @@
       html += '</div>';
     } else {
       html += '<div class="section-card" style="margin-bottom:12px"><div class="card-title">Форма «Заполни» для этой категории</div>' +
-        '<div class="card-sub">В AppSheet для категории «' + esc(elsTitle(cat)) + '» нет отдельной формы «Заполни» — для изделия сохраняются общие поля заказа. Текст спецификации для этой категории не формируется.</div></div>';
+        '<div class="card-sub">' + (cat === 'free'
+          ? 'Для «Свободной формы» отдельная форма «Заполни» не нужна: название, количество, сумма договора, себестоимость и остальные поля заполняются в самой «Свободной форме» изделия. Здесь сохраняются общие поля заказа и сумма изделия.'
+          : 'В AppSheet для категории «' + esc(elsTitle(cat)) + '» нет отдельной формы «Заполни» — для изделия сохраняются общие поля заказа. Текст спецификации для этой категории не формируется.') + '</div></div>';
     }
     $('#wsForm').innerHTML = html;
   }
@@ -3502,7 +3571,9 @@
       html += '<div class="spec-card"><div class="card-title">' + icon('info') + ' ' + (wsCategorySupported(cat) ? 'Спецификация в работе' : 'Спецификация не предусмотрена') + '</div>' +
         '<div class="card-sub">' + (wsCategorySupported(cat)
           ? 'Поля «Заполни» для этой категории сохраняются в изделии. Автоматическая сборка текста спецификации для неё не предусмотрена.'
-          : 'В исходных таблицах AppSheet для категории «' + esc(elsTitle(cat)) + '» нет формы «Заполни» и текста спецификации. Сохраняются только общие поля заказа изделия.') + '</div></div>';
+          : (cat === 'free'
+            ? 'Для «Свободной формы» текст спецификации не формируется: изделие, количество и сумма договора сохраняются в полях «Свободной формы» изделия заказа.'
+            : 'В исходных таблицах AppSheet для категории «' + esc(elsTitle(cat)) + '» нет формы «Заполни» и текста спецификации. Сохраняются только общие поля заказа изделия.')) + '</div></div>';
     }
     if (rows.length) {
       const rowsHtml = rows.map(r => '<div class="break-row"><div class="break-label">' + esc(r.label) + '</div><div class="break-val">' + esc(r.value) + '</div></div>').join('');
@@ -3533,10 +3604,12 @@
     const v = item.inputs || {};
     let params = '';
     if (item.cat === 'roman') params = 'Ширина ' + fmtNum(N(v.width)) + ' × высота ' + fmtNum(N(v.height)) + ' см · количество ' + fmtNum(N(v.qty)) + ' шт.';
+    else if (item.cat === 'free') params = itemDisplayName(view) + (String(v.kind || '').trim() ? ' · ' + String(v.kind).trim() : '') + ' · сумма договора ' + fmtMoney(freeInputsAmount(v));
     else if (item.cat === 'curtains') params = (v.type || 'Штора') + ' · ' + fmtNum(N(v.width)) + ' × ' + fmtNum(N(v.height)) + ' см · коэффициент ' + String(v.k || '') + ' · количество ' + fmtNum(N(v.qty)) + ' шт.' + (isLining(v.lining) ? ' · с подкладкой' : '');
     else params = fmtNum(N(v.width)) + ' × ' + fmtNum(N(v.height)) + ' см · количество ' + fmtNum(N(v.qty)) + ' шт.';
     let note;
-    if (!wsSpecSupported(item.cat)) note = 'Ширина, высота и количество берутся из параметров изделия в заказе. Поля заказа сохраняются в заказе и не зависят от расчета.';
+    if (item.cat === 'free') note = '«Свободная форма»: название, количество, сумма договора и себестоимость хранятся в полях изделия заказа и не зависят от расчета.';
+    else if (!wsSpecSupported(item.cat)) note = 'Ширина, высота и количество берутся из параметров изделия в заказе. Поля заказа сохраняются в заказе и не зависят от расчета.';
     else if (item.cat === 'role' || item.cat === 'uni2' || item.cat === 'uni2dn') note = 'Ширина, высота и количество для спецификации берутся из полей формы (если поле пустое — из параметров изделия в заказе). Данные сохраняются в заказе и не зависят от расчета.';
     else note = 'Ширина, высота, количество, коэффициент и тип изделия берутся из параметров изделия в заказе. Данные «Заполни» сохраняются в заказе и не зависят от расчета.';
     $('#wsHint').innerHTML = '<div class="editor-hint">' + icon('info') + '<div><b>' + esc(itemDisplayName(view)) + '</b><br>' + esc(params) + '<br>' + esc(note) + '</div></div>';
@@ -3634,7 +3707,9 @@
     }
     if (spec.unsupported) {
       html += '<div class="spec-card"><div class="card-title">Спецификация не предусмотрена</div>' +
-        '<div class="card-sub">В исходных таблицах AppSheet для категории «' + esc(def ? def.title : view.cat) + '» нет формы «Заполни» и текста спецификации. Поля заказа и изделия можно заполнить кнопкой «Заполни» — данные хранятся в заказе.</div>' +
+        '<div class="card-sub">' + (view && view.cat === 'free'
+          ? 'Для «Свободной формы» текст спецификации не формируется: название изделия, количество, сумма договора и себестоимость сохраняются в полях «Свободной формы» изделия заказа и попадают в «Экономику».'
+          : 'В исходных таблицах AppSheet для категории «' + esc(def ? def.title : view.cat) + '» нет формы «Заполни» и текста спецификации. Поля заказа и изделия можно заполнить кнопкой «Заполни» — данные хранятся в заказе.') + '</div>' +
         '<div style="margin-top:12px"><button class="btn outline block" data-spec-action="open-ws">' + icon('workshop') + ' Открыть «Заполни»</button></div></div>';
     } else if (!spec.text) {
       html += '<div class="spec-card"><div class="card-title">Текст не сформирован</div>' +
@@ -3833,6 +3908,19 @@
           '<input type="text" inputmode="decimal" autocomplete="off" data-key="' + f.key + '" value="' + esc(val) + '" placeholder="0">' +
           (f.unit ? '<span class="unit">' + esc(f.unit) + '</span>' : '') + '</div>' +
           (f.hint ? '<span class="field-hint">' + esc(f.hint) + '</span>' : '') + '</label>';
+      } else if (f.type === 'text') {
+        const val = v[f.key] == null ? '' : String(v[f.key]);
+        html += '<label class="field"><span class="field-label">' + esc(f.label) + '</span><div class="input-wrap">' +
+          '<input type="text" autocomplete="off" data-key="' + f.key + '" value="' + esc(val) + '"' + (f.placeholder ? ' placeholder="' + esc(f.placeholder) + '"' : '') + '>' +
+          (f.unit ? '<span class="unit">' + esc(f.unit) + '</span>' : '') + '</div>' +
+          (f.hint ? '<span class="field-hint">' + esc(f.hint) + '</span>' : '') + '</label>';
+      } else if (f.type === 'combo') {
+        const val = v[f.key] == null ? '' : String(v[f.key]);
+        const opts = '<option value="">— выбрать из списка —</option>' + (f.suggestions || []).map(s => '<option value="' + esc(s) + '">' + esc(s) + '</option>').join('');
+        html += '<div class="field combo-field"><span class="field-label">' + esc(f.label) + '</span>' +
+          '<div class="input-wrap"><input type="text" autocomplete="off" data-key="' + f.key + '" value="' + esc(val) + '" placeholder="' + esc(f.placeholder || 'Напишите свой вариант') + '"></div>' +
+          '<div class="select-wrap combo-select"><select class="select-input" data-combo-for="' + f.key + '" aria-label="' + esc(f.label) + ': выбрать из списка">' + opts + '</select></div>' +
+          (f.hint ? '<span class="field-hint">' + esc(f.hint) + '</span>' : '') + '</div>';
       }
     });
     html += '</div>';
@@ -3892,6 +3980,7 @@
     const order = findOrder(oc.orderId);
     if (!order) { toast('Заказ не найден'); return false; }
     const now = Date.now();
+    const uid = currentUser() ? currentUser().id : '';
     const orderOpen = orderWorking && orderWorking.id === order.id && $('#orderView').classList.contains('open');
     if (!oc.itemId) {
       if (orderCatCount(order, working.cat) >= MAX_ORDER_CAT) {
@@ -3901,7 +3990,8 @@
       const oi = normalizeOrderItem({
         id: newId(), cat: working.cat, profile: working.profile || order.profile || state.profile,
         createdAt: now, updatedAt: now, ws: {}, inputs: clone(working.inputs),
-        order: { amount: '', comment: '', naveska: false }
+        order: { amount: working.cat === 'free' ? freeOrderAmountText(working.inputs) : '', comment: '', naveska: false },
+        economy: working.cat === 'free' ? { readyAt: now, readyBy: uid, sentAt: 0 } : undefined
       }, working.profile || order.profile || state.profile);
       order.items.push(oi);
       touchOrder(order, now);
@@ -3926,8 +4016,18 @@
       syncWsFromInputs(oi.cat, ws, inputs);
       syncInputsFromWs(oi.cat, ws, inputs);
     }
+    const prevInputs = JSON.stringify(oi.inputs || {});
     oi.inputs = inputs;
     oi.ws = ws;
+    if (oi.cat === 'free') {
+      if (!oi.order || typeof oi.order !== 'object') oi.order = { amount: '', comment: '', naveska: false };
+      oi.order.amount = freeOrderAmountText(inputs);
+      oi.economy = Object.assign({ readyAt: 0, readyBy: '', sentAt: 0 }, oi.economy || {});
+      // «Свободная форма» сразу попадает в «Экономику»; при изменении данных — снова ждёт передачи.
+      if (!(Number(oi.economy.readyAt) > 0) || prevInputs !== JSON.stringify(inputs)) {
+        oi.economy.readyAt = now; oi.economy.readyBy = uid; oi.economy.sentAt = 0;
+      }
+    }
     oi.updatedAt = now;
     touchOrder(order, now);
     saveState();
@@ -4477,7 +4577,8 @@
         return;
       }
       if (t.dataset && t.dataset.econChartPeriod !== undefined) {
-        econChartPeriod = t.value || 'all';
+        econChartPeriod = econChartPeriodValid(t.value) ? (t.value || 'all') : 'all';
+        econChartPeriodSave(econChartPeriod);
         renderAll();
         return;
       }
@@ -4671,7 +4772,19 @@
     });
     $('#editorForm').addEventListener('change', e => {
       const t = e.target;
-      if (!working || !t.dataset || !t.dataset.key) return;
+      if (!working || !t.dataset) return;
+      if (t.dataset.comboFor) {
+        if (t.value) {
+          working.inputs[t.dataset.comboFor] = t.value;
+          const scroller = $('#editorBody');
+          const top = scroller.scrollTop;
+          renderEditorForm();
+          renderEditorOutput();
+          scroller.scrollTop = top;
+        }
+        return;
+      }
+      if (!t.dataset.key) return;
       if (t.type === 'checkbox') working.inputs[t.dataset.key] = t.checked;
       else working.inputs[t.dataset.key] = t.value;
       if (t.type === 'checkbox' || t.tagName === 'SELECT') {
@@ -4746,6 +4859,7 @@
   function init() {
     bindEvents();
     db = loadDb();
+    econChartPeriodLoad();
     // Входящая ссылка из адресной строки: если вход не выполнен — запомним до входа
     const locLink = readLocationOrderLink();
     if (locLink) {

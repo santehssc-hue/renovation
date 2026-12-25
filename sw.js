@@ -1,5 +1,5 @@
 /* Офлайн-кеш оболочки Renovation (PWA). Версия меняется при обновлении файлов. */
-const CACHE = 'renovation-calc-v8';
+const CACHE = 'renovation-calc-v9';
 const SHELL = [
   './',
   './index.html',

@@ -249,6 +249,15 @@ const numberField = (key, label, unit, extra) => Object.assign({ key, label, uni
 const selectField = (key, label, options, extra) => Object.assign({ key, label, options, type: 'select' }, extra || {});
 const toggleField = (key, label, hint) => ({ key, label, type: 'toggle', hint });
 const sectionField = (label, hint) => ({ type: 'section', label, hint });
+const textField = (key, label, extra) => Object.assign({ key, label, type: 'text' }, extra || {});
+const comboField = (key, label, suggestions, extra) => Object.assign({ key, label, type: 'combo', suggestions: suggestions || [] }, extra || {});
+// Подсказки для «Свободной формы»: можно выбрать из списка или написать своё значение.
+const FREE_PRODUCT_HINTS = ['Карниз', 'Ткань', 'Пошив штор', 'Монтаж', 'Римская штора', 'Рулонная штора', 'Жалюзи', 'Плиссе', 'Москитная сетка', 'Кровать', 'Диван', 'Шкаф', 'Комод', 'Стол', 'Стул', 'Зеркало', 'Полка', 'Люстра', 'Светильник', 'Ковёр', 'Подушка', 'Покрывало', 'Матрас', 'Изголовье', 'Обои', 'Услуга', 'Другое'];
+const FREE_KINDS = ['Шторы и карнизы', 'Мягкая мебель', 'Корпусная мебель', 'Свет', 'Декор и текстиль', 'Сантехника', 'Электрика', 'Отделка', 'Услуга / работа', 'Другое'];
+const FREE_UNITS = ['шт.', 'компл.', 'м', 'м.п.', 'м²', 'услуга', 'упак.'];
+const FREE_MATERIALS = ['Лён', 'Хлопок', 'Блэкаут', 'Полиэстер', 'Велюр', 'Шенилл', 'Жаккард', 'Бархат', 'Рогожка', 'Дерево', 'МДФ', 'Массив', 'Металл', 'Стекло', 'Пластик', 'Алюминий', 'Кожа', 'Эко-кожа', 'Поролон', 'Другое'];
+const FREE_COLORS = ['Белый', 'Бежевый', 'Серый', 'Графит', 'Антрацит', 'Чёрный', 'Коричневый', 'Венге', 'Дуб', 'Орех', 'Золото', 'Серебро', 'Хром', 'Синий', 'Зелёный', 'Терракотовый', 'Бордовый', 'Розовый', 'Другое'];
+const FREE_MAKERS = ['Свой цех', 'AMIGO', 'Neofusion', 'Поставщик', 'Другое'];
 
 // ---------- категории ----------
 // У каждой категории: поля формы, значения по умолчанию, как называется изделие,
@@ -478,6 +487,42 @@ const CATEGORIES = {
     ],
     required: ['width', 'height', 'fabricPrice', 'qty', 'rate'],
     hint: 'Расчёт по формулам листа «Кафе». Коэффициент и тип карниза из исходного файла в формулах не участвовали.'
+  },
+  free: {
+    title: 'Свободная форма',
+    subtitle: 'Любое изделие или услуга: своё название, количество, сумма договора',
+    glyph: 'СФ',
+    color: '#8A5A44',
+    defaults: {
+      product: '', kind: '', unit: '', qty: '', price: '', amount: '', cost: '',
+      room: '', material: '', color: '', manufacturer: '', note: ''
+    },
+    fields: [
+      sectionField('Изделие'),
+      comboField('product', 'Название изделия', FREE_PRODUCT_HINTS, { hint: 'Напишите своё название или выберите подходящее из списка' }),
+      selectField('kind', 'Вид изделия', optList(FREE_KINDS)),
+      selectField('unit', 'Единица измерения', optList(FREE_UNITS)),
+      numberField('qty', 'Количество', '', { min: 1, step: 1 }),
+      sectionField('Стоимость', 'Заполните сумму договора — или цену за единицу: тогда сумма посчитается как цена × количество.'),
+      numberField('price', 'Цена за единицу', '₽', { min: 0 }),
+      numberField('amount', 'Сумма договора', '₽', { min: 0, hint: 'Если пусто — считается как цена за единицу × количество' }),
+      numberField('cost', 'Себестоимость', '₽', { min: 0, hint: 'Необязательно: сколько изделие стоит вам. Нужна для дохода в «Экономике»; если пусто — доход равен сумме договора' }),
+      sectionField('Детали', 'Необязательные поля — помогают в спецификации и поиске'),
+      selectField('room', 'Помещение', optList([['', '— не выбрано —'], 'Гостиная', 'Спальня', 'Кухня', 'Детская', 'Прихожая', 'Ванная', 'Кабинет', 'Балкон', 'Лестница', 'Другое'])),
+      comboField('material', 'Материал / ткань', FREE_MATERIALS),
+      comboField('color', 'Цвет', FREE_COLORS),
+      comboField('manufacturer', 'Производитель / поставщик', FREE_MAKERS),
+      textField('note', 'Примечание', { hint: 'Любая дополнительная информация об изделии' })
+    ],
+    required: ['product', 'qty'],
+    validate: function (v) {
+      const amtRaw = String(v.amount == null ? '' : v.amount).trim();
+      const priceRaw = String(v.price == null ? '' : v.price).trim();
+      if (amtRaw === '' && priceRaw === '') return 'Укажите «Сумма договора» или «Цена за единицу»';
+      if (!(N(v.amount) > 0) && !(N(v.price) > 0)) return 'Сумма договора или цена за единицу должны быть больше нуля';
+      return null;
+    },
+    hint: 'Свободная форма — для любых изделий и услуг, которых нет в других категориях. Заполните название, количество и сумму договора; остальные поля выбираются из выпадающих списков или пишутся свои. Сумма договора попадает в «Заказы» и «Экономику».'
   }
 };
 
@@ -495,7 +540,8 @@ const SUMMARY_ROWS = [
   { id: 'blindsAll', title: 'Жалюзи ALL', kind: 'cat', cat: 'blindsAll' },
   { id: 'screen', title: 'СКРИН', kind: 'cat', cat: 'screen' },
   { id: 'masks', title: 'Маскитки', kind: 'cat', cat: 'masks' },
-  { id: 'cafe', title: 'Кафе', kind: 'cat', cat: 'cafe' }
+  { id: 'cafe', title: 'Кафе', kind: 'cat', cat: 'cafe' },
+  { id: 'free', title: 'Свободная форма', kind: 'cat', cat: 'free' }
 ];
 
 // Расчётные формулы, перенесённые из Andrei.xlsx.
@@ -1031,6 +1077,33 @@ function calcCafe(v, t) {
   };
 }
 
+// ---------- Свободная форма ----------
+// Любое изделие или услуга: сумма договора (или цена × количество). Себестоимость — необязательное поле.
+function calcFree(v) {
+  const qty = N(v.qty);
+  const amountRaw = String(v.amount == null ? '' : v.amount).trim();
+  const costRaw = String(v.cost == null ? '' : v.cost).trim();
+  const amount = (amountRaw !== '' && N(v.amount) > 0) ? N(v.amount) : N(v.price) * qty;
+  const title = String(v.product || '').trim() || 'Свободная форма';
+  if (!(qty > 0) || !(amount > 0)) return zeroResult(title);
+  const unitPrice = amount / qty;
+  const rows = [
+    { label: 'Цена за единицу', value: unitPrice },
+    { label: 'Количество', value: qty, display: 'number' },
+    { label: 'Сумма договора', value: amount, strong: true }
+  ];
+  if (costRaw !== '') {
+    const cost = N(v.cost);
+    rows.push({ label: 'Себестоимость', value: cost });
+    rows.push({ label: 'Доход (сумма − себестоимость)', value: amount - cost });
+  }
+  return {
+    base: amount, acc: 0, total: amount,
+    primary: { title: title, rows: rows, total: amount },
+    accessory: null
+  };
+}
+
 function calcItem(item, t, fixBugs) {
   const v = item.inputs || {};
   switch (item.cat) {
@@ -1045,6 +1118,7 @@ function calcItem(item, t, fixBugs) {
     case 'blindsAll': return calcBlindsAll(v, t, fixBugs);
     case 'masks': return calcMasks(v, t);
     case 'cafe': return calcCafe(v, t);
+    case 'free': return calcFree(v);
     default: return { base: 0, acc: 0, total: 0, primary: { title: '', rows: [], total: 0 }, accessory: null };
   }
 }
@@ -1063,6 +1137,8 @@ function validateItem(item) {
     if (key === 'fabricPrice') { if (n < 0) return 'Поле «' + label + '» не может быть отрицательным'; continue; }
     // Нечисловые значения списков (например, категория-высота «0К160») проверяем только на заполненность.
     if (f && f.type === 'select' && !/^[-+]?\d+([.,]\d+)?$/.test(String(raw).trim())) continue;
+    // Текстовые поля (название изделия) и поля-комбо проверяем только на заполненность.
+    if (f && (f.type === 'text' || f.type === 'combo')) continue;
     if (n <= 0) return 'Поле «' + label + '» должно быть больше нуля';
   }
   for (const f of cat.fields) {
@@ -1071,6 +1147,7 @@ function validateItem(item) {
       if (n < f.min) return 'Поле «' + f.label + '» не может быть меньше ' + f.min;
     }
   }
+  if (typeof cat.validate === 'function') return cat.validate(v);
   return null;
 }
 
@@ -1132,6 +1209,11 @@ function itemDisplayName(item) {
     case 'blindsAll': return 'Жалюзи ALL ' + (v.material || '') + ' ' + N(v.width) + '×' + N(v.height) + ' см';
     case 'masks': return (v.product || 'Маскитка') + ' ' + N(v.width) + '×' + N(v.height) + ' см';
     case 'cafe': return 'Кафе ' + N(v.width) + '×' + N(v.height) + ' см';
+    case 'free': {
+      const nm = String(v.product || '').trim() || 'Свободная форма';
+      const q = N(v.qty);
+      return nm + (q > 0 ? ' ' + q + ' ' + (String(v.unit || '').trim() || 'шт.') : '');
+    }
     default: return CATEGORIES[item.cat] ? CATEGORIES[item.cat].title : 'Изделие';
   }
 }
@@ -1317,6 +1399,15 @@ const numberField = (key, label, unit, extra) => Object.assign({ key, label, uni
 const selectField = (key, label, options, extra) => Object.assign({ key, label, options, type: 'select' }, extra || {});
 const toggleField = (key, label, hint) => ({ key, label, type: 'toggle', hint });
 const sectionField = (label, hint) => ({ type: 'section', label, hint });
+const textField = (key, label, extra) => Object.assign({ key, label, type: 'text' }, extra || {});
+const comboField = (key, label, suggestions, extra) => Object.assign({ key, label, type: 'combo', suggestions: suggestions || [] }, extra || {});
+// Подсказки для «Свободной формы»: можно выбрать из списка или написать своё значение.
+const FREE_PRODUCT_HINTS = ['Карниз', 'Ткань', 'Пошив штор', 'Монтаж', 'Римская штора', 'Рулонная штора', 'Жалюзи', 'Плиссе', 'Москитная сетка', 'Кровать', 'Диван', 'Шкаф', 'Комод', 'Стол', 'Стул', 'Зеркало', 'Полка', 'Люстра', 'Светильник', 'Ковёр', 'Подушка', 'Покрывало', 'Матрас', 'Изголовье', 'Обои', 'Услуга', 'Другое'];
+const FREE_KINDS = ['Шторы и карнизы', 'Мягкая мебель', 'Корпусная мебель', 'Свет', 'Декор и текстиль', 'Сантехника', 'Электрика', 'Отделка', 'Услуга / работа', 'Другое'];
+const FREE_UNITS = ['шт.', 'компл.', 'м', 'м.п.', 'м²', 'услуга', 'упак.'];
+const FREE_MATERIALS = ['Лён', 'Хлопок', 'Блэкаут', 'Полиэстер', 'Велюр', 'Шенилл', 'Жаккард', 'Бархат', 'Рогожка', 'Дерево', 'МДФ', 'Массив', 'Металл', 'Стекло', 'Пластик', 'Алюминий', 'Кожа', 'Эко-кожа', 'Поролон', 'Другое'];
+const FREE_COLORS = ['Белый', 'Бежевый', 'Серый', 'Графит', 'Антрацит', 'Чёрный', 'Коричневый', 'Венге', 'Дуб', 'Орех', 'Золото', 'Серебро', 'Хром', 'Синий', 'Зелёный', 'Терракотовый', 'Бордовый', 'Розовый', 'Другое'];
+const FREE_MAKERS = ['Свой цех', 'AMIGO', 'Neofusion', 'Поставщик', 'Другое'];
 
 // ---------- категории ----------
 // У каждой категории: поля формы, значения по умолчанию, как называется изделие,
@@ -1442,6 +1533,42 @@ const CATEGORIES = {
       numberField('rate', 'Курс', 'руб.', { min: 0.01 })
     ],
     required: ['width', 'height', 'lamella', 'qty', 'rate']
+  },
+  free: {
+    title: 'Свободная форма',
+    subtitle: 'Любое изделие или услуга: своё название, количество, сумма договора',
+    glyph: 'СФ',
+    color: '#8A5A44',
+    defaults: {
+      product: '', kind: '', unit: '', qty: '', price: '', amount: '', cost: '',
+      room: '', material: '', color: '', manufacturer: '', note: ''
+    },
+    fields: [
+      sectionField('Изделие'),
+      comboField('product', 'Название изделия', FREE_PRODUCT_HINTS, { hint: 'Напишите своё название или выберите подходящее из списка' }),
+      selectField('kind', 'Вид изделия', optList(FREE_KINDS)),
+      selectField('unit', 'Единица измерения', optList(FREE_UNITS)),
+      numberField('qty', 'Количество', '', { min: 1, step: 1 }),
+      sectionField('Стоимость', 'Заполните сумму договора — или цену за единицу: тогда сумма посчитается как цена × количество.'),
+      numberField('price', 'Цена за единицу', '₽', { min: 0 }),
+      numberField('amount', 'Сумма договора', '₽', { min: 0, hint: 'Если пусто — считается как цена за единицу × количество' }),
+      numberField('cost', 'Себестоимость', '₽', { min: 0, hint: 'Необязательно: сколько изделие стоит вам. Нужна для дохода в «Экономике»; если пусто — доход равен сумме договора' }),
+      sectionField('Детали', 'Необязательные поля — помогают в спецификации и поиске'),
+      selectField('room', 'Помещение', optList([['', '— не выбрано —'], 'Гостиная', 'Спальня', 'Кухня', 'Детская', 'Прихожая', 'Ванная', 'Кабинет', 'Балкон', 'Лестница', 'Другое'])),
+      comboField('material', 'Материал / ткань', FREE_MATERIALS),
+      comboField('color', 'Цвет', FREE_COLORS),
+      comboField('manufacturer', 'Производитель / поставщик', FREE_MAKERS),
+      textField('note', 'Примечание', { hint: 'Любая дополнительная информация об изделии' })
+    ],
+    required: ['product', 'qty'],
+    validate: function (v) {
+      const amtRaw = String(v.amount == null ? '' : v.amount).trim();
+      const priceRaw = String(v.price == null ? '' : v.price).trim();
+      if (amtRaw === '' && priceRaw === '') return 'Укажите «Сумма договора» или «Цена за единицу»';
+      if (!(N(v.amount) > 0) && !(N(v.price) > 0)) return 'Сумма договора или цена за единицу должны быть больше нуля';
+      return null;
+    },
+    hint: 'Свободная форма — для любых изделий и услуг, которых нет в других категориях. Заполните название, количество и сумму договора; остальные поля выбираются из выпадающих списков или пишутся свои. Сумма договора попадает в «Заказы» и «Экономику».'
   }
 };
 
@@ -1456,6 +1583,7 @@ const SUMMARY_ROWS = [
   { id: 'blinds', title: 'Жалюзи', kind: 'cat', cat: 'blinds' },
   { id: 'plisse', title: 'Плиссе', kind: 'cat', cat: 'plisse' },
   { id: 'role', title: 'Роль', kind: 'cat', cat: 'role' },
+  { id: 'free', title: 'Свободная форма', kind: 'cat', cat: 'free' },
   { id: 'total', title: 'Общая сумма всех изделий', kind: 'total' }
 ];
 
@@ -1780,6 +1908,33 @@ function calcBlinds(v, t, fixBugs) {
   };
 }
 
+// ---------- Свободная форма ----------
+// Любое изделие или услуга: сумма договора (или цена × количество). Себестоимость — необязательное поле.
+function calcFree(v) {
+  const qty = N(v.qty);
+  const amountRaw = String(v.amount == null ? '' : v.amount).trim();
+  const costRaw = String(v.cost == null ? '' : v.cost).trim();
+  const amount = (amountRaw !== '' && N(v.amount) > 0) ? N(v.amount) : N(v.price) * qty;
+  const title = String(v.product || '').trim() || 'Свободная форма';
+  if (!(qty > 0) || !(amount > 0)) return zeroResult(title);
+  const unitPrice = amount / qty;
+  const rows = [
+    { label: 'Цена за единицу', value: unitPrice },
+    { label: 'Количество', value: qty, display: 'number' },
+    { label: 'Сумма договора', value: amount, strong: true }
+  ];
+  if (costRaw !== '') {
+    const cost = N(v.cost);
+    rows.push({ label: 'Себестоимость', value: cost });
+    rows.push({ label: 'Доход (сумма − себестоимость)', value: amount - cost });
+  }
+  return {
+    base: amount, acc: 0, total: amount,
+    primary: { title: title, rows: rows, total: amount },
+    accessory: null
+  };
+}
+
 function calcItem(item, t, fixBugs) {
   const v = item.inputs || {};
   switch (item.cat) {
@@ -1788,6 +1943,7 @@ function calcItem(item, t, fixBugs) {
     case 'role': return calcRole(v, t, fixBugs);
     case 'plisse': return calcPlisse(v, t);
     case 'blinds': return calcBlinds(v, t, fixBugs);
+    case 'free': return calcFree(v);
     default: return { base: 0, acc: 0, total: 0, primary: { title: '', rows: [], total: 0 }, accessory: null };
   }
 }
@@ -1806,6 +1962,8 @@ function validateItem(item) {
     if (key === 'fabricPrice') { if (n < 0) return 'Поле «' + label + '» не может быть отрицательным'; continue; }
     // Нечисловые значения списков (например, категория-высота «0К160») проверяем только на заполненность.
     if (f && f.type === 'select' && !/^[-+]?\d+([.,]\d+)?$/.test(String(raw).trim())) continue;
+    // Текстовые поля (название изделия) и поля-комбо проверяем только на заполненность.
+    if (f && (f.type === 'text' || f.type === 'combo')) continue;
     if (n <= 0) return 'Поле «' + label + '» должно быть больше нуля';
   }
   for (const f of cat.fields) {
@@ -1814,6 +1972,7 @@ function validateItem(item) {
       if (n < f.min) return 'Поле «' + f.label + '» не может быть меньше ' + f.min;
     }
   }
+  if (typeof cat.validate === 'function') return cat.validate(v);
   return null;
 }
 
@@ -1896,7 +2055,7 @@ function computeSummary(items, tariffs, discounts, fixBugs) {
   }
 
   // Итоговая строка «Общая сумма всех изделий»
-  const includedIds = ['romanSet', 'curtainSet', 'blinds', 'plisse', 'role'];
+  const includedIds = ['romanSet', 'curtainSet', 'blinds', 'plisse', 'role', 'free'];
   const rawTotal = includedIds.reduce((s, id) => s + (groups[id] || 0), 0);
   // Буквально по формуле листа «Расчет»: =B4+B7+B8+B10+B9 — скидки строк-категорий в итог не входят.
   const literalTotal = rawTotal * (1 - pct('total') / 100);
@@ -1927,6 +2086,11 @@ function itemDisplayName(item) {
     case 'role': return 'Роль ' + N(v.width) + ' см, кат. ' + N(v.category) + (N(v.height) ? ', h ' + N(v.height) : '');
     case 'plisse': return 'Плиссе ' + N(v.width) + '×' + N(v.height) + ' см';
     case 'blinds': return 'Жалюзи ' + N(v.width) + '×' + N(v.height) + ' см, ' + (v.lamella || '');
+    case 'free': {
+      const nm = String(v.product || '').trim() || 'Свободная форма';
+      const q = N(v.qty);
+      return nm + (q > 0 ? ' ' + q + ' ' + (String(v.unit || '').trim() || 'шт.') : '');
+    }
     default: return CATEGORIES[item.cat] ? CATEGORIES[item.cat].title : 'Изделие';
   }
 }
